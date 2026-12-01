@@ -4,7 +4,7 @@ import { alert, backend, createFromTemplate, registerWithOrganisation, uniqueEma
 
 test.describe('anonymous visitors', () => {
   test('are sent to the login page from every application route', async ({ page }) => {
-    for (const path of ['/', '/workspaces', '/workspaces/new', '/sessions', '/templates', '/settings']) {
+    for (const path of ['/', '/workspaces', '/workspaces/new', '/sessions', '/templates', '/settings', '/settings/client-config']) {
       await page.goto(path);
       await expect(page, path).toHaveURL(/\/login$/);
     }
@@ -138,6 +138,18 @@ test('templates and member management', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Bearbeiten' })).toHaveCount(1);
 
   await page.goto('/settings');
+  await expect(page.getByRole('link', { name: 'client-config.json herunterladen' })).toBeVisible();
+  const configResponse = await page.request.get('/settings/client-config');
+  expect(configResponse.status()).toBe(200);
+  expect(configResponse.headers()['content-disposition']).toContain('client-config.json');
+  const expected = await backend();
+  const downloaded = (await configResponse.json()) as Record<string, unknown>;
+  expect(downloaded).toEqual({
+    backend: { url: expected.url, anonKey: expected.anonKey },
+    trustedKeys: expected.trustedKeys,
+  });
+  expect(JSON.stringify(downloaded)).not.toContain('privateKey');
+
   await page.getByLabel('E-Mail-Adresse').fill('nobody-here@example.test');
   await page.getByRole('button', { name: 'Hinzufügen' }).click();
   await expect(alert(page)).toContainText('kein Konto');

@@ -1,9 +1,12 @@
 import type { Metadata } from 'next';
 import { hasRole } from '@focuslock/database';
 import { derivePublicKey } from '@focuslock/policy-bundle';
+import { CopyButton } from '@/components/builder/copy-button';
+import { buttonClass } from '@/components/ui/button';
 import { Card, CardBody, CardHeader, PageHeader } from '@/components/ui/card';
 import { Alert } from '@/components/ui/feedback';
-import { signingEnv } from '@/lib/env';
+import { buildPublicClientConfig, formatPublicClientConfig } from '@/lib/client-config';
+import { backendEnv, signingEnv } from '@/lib/env';
 import { getContext } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
 import { AddMemberForm, MemberRow, RenameForm } from './forms';
@@ -21,8 +24,18 @@ export default async function SettingsPage() {
   const { data: profiles } = await supabase.from('profiles').select('id, email, display_name').in('id', ids);
   const labelOf = (id: string) => profiles?.find((p) => p.id === id)?.email ?? id;
 
+  const env = backendEnv();
   const signing = signingEnv();
   const publicKey = signing ? await derivePublicKey(signing.privateKey).catch(() => null) : null;
+  const clientConfig = signing && publicKey
+    ? buildPublicClientConfig({
+      url: env.SUPABASE_URL,
+      anonKey: env.SUPABASE_ANON_KEY,
+      keyId: signing.keyId,
+      publicKey,
+    })
+    : null;
+  const clientConfigJson = clientConfig ? formatPublicClientConfig(clientConfig) : null;
 
   return (
     <>
@@ -80,6 +93,33 @@ export default async function SettingsPage() {
             <p className="text-xs text-muted-foreground">Der öffentliche Schlüssel gehört in die Konfiguration des Clients (<code>trustedKeys</code>). Der private Schlüssel verlässt den Server nie und wird nicht angezeigt.</p>
           </CardBody>
         </Card>
+
+        {clientConfigJson ? (
+          <Card>
+            <CardHeader
+              title="Desktop-Client konfigurieren"
+              description="Öffentliche Verbindungsdaten für den Paketbuild des Desktop-Clients (client-config.json)."
+            />
+            <CardBody className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href="/settings/client-config"
+                  download="client-config.json"
+                  className={buttonClass('secondary', 'sm')}
+                >
+                  client-config.json herunterladen
+                </a>
+                <CopyButton text={clientConfigJson} label="JSON kopieren" />
+              </div>
+              <pre className="overflow-x-auto rounded-control border border-border bg-muted p-3 font-mono text-xs leading-relaxed">
+                {clientConfigJson}
+              </pre>
+              <p className="text-xs text-muted-foreground">
+                Die Datei enthält ausschliesslich öffentliche Serverdaten und den öffentlichen Prüfschlüssel. Sie kann direkt mit <code>--client-config</code> in das Desktop-Bundle verpackt werden.
+              </p>
+            </CardBody>
+          </Card>
+        ) : null}
       </div>
     </>
   );
