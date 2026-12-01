@@ -1,0 +1,46 @@
+@import '@fontsource-variable/inter';
+@import 'tailwindcss';
+@import '@focuslock/ui/tokens.css';
+@import '@focuslock/tool-document/editor.css';
+
+/* Tailwind does not scan symlinked workspace packages by default. */
+@source '../../../../packages/tools/document/src';
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow: hidden;
+}
+
+/* Window dragging on the compact top bar. Interactive children opt out. */
+.drag-region {
+  -webkit-app-region: drag;
+}
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

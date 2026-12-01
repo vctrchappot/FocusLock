@@ -1,0 +1,45 @@
+{
+  "name": "@focuslock/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FocusLock secure learning client (Electron)",
+  "main": "out/main/index.cjs",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "package:macos": "pnpm build && node scripts/package-macos.mjs",
+    "verify:macos": "node scripts/verify-macos.mjs",
+    "start": "electron-vite preview",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@focuslock/clipboard": "workspace:*",
+    "@focuslock/policy-bundle": "workspace:*",
+    "@focuslock/policy-engine": "workspace:*",
+    "@focuslock/policy-schema": "workspace:*",
+    "@focuslock/tool-document": "workspace:*",
+    "@focuslock/ui": "workspace:*",
+    "@focuslock/workspace-engine": "workspace:*",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@electron/fuses": "catalog:",
+    "@electron/packager": "catalog:",
+    "@fontsource-variable/inter": "catalog:",
+    "@tailwindcss/vite": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "electron": "catalog:",
+    "electron-vite": "catalog:",
+    "lucide-react": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

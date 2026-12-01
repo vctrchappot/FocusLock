@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "id": "history-industrialisierung",
+  "name": "Industrialisierung",
+  "description": "Recherchiere zur Industrialisierung und fasse die wichtigsten Erkenntnisse in eigenen Worten zusammen.",
+  "layout": { "type": "horizontal-split", "resizable": true, "initialRatio": 0.5 },
+  "panels": [
+    {
+      "id": "research",
+      "type": "website",
+      "title": "Wikipedia",
+      "url": "https://de.wikipedia.org/wiki/Industrialisierung"
+    },
+    { "id": "document", "type": "document", "title": "Dokument" }
+  ],
+  "policy": {
+    "defaultAction": "deny",
+    "network": {
+      "navigation": [
+        { "id": "wikipedia-articles", "origin": "https://de.wikipedia.org", "paths": ["/wiki/*"] }
+      ],
+      "resources": [
+        { "id": "wikipedia-assets", "origin": "https://de.wikipedia.org" },
+        { "id": "wikimedia-media", "origin": "https://upload.wikimedia.org" },
+        { "id": "wikimedia-thumbnails", "origin": "https://thumb.wikimedia.org" }
+      ]
+    },
+    "clipboard": {
+      "sourceToEditor": { "mode": "word-limit", "maxWords": 1 },
+      "editorToEditor": { "mode": "unrestricted" },
+      "sessionBudget": { "words": 50 }
+    },
+    "browser": {
+      "devTools": false
+    }
+  },
+  "session": { "mode": "focused", "durationMinutes": 45 }
+}

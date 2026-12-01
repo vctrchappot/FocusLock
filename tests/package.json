@@ -1,0 +1,18 @@
+{
+  "name": "@focuslock/e2e-tests",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test:e2e": "playwright test",
+    "test:e2e:web": "pnpm --filter @focuslock/desktop build && playwright test -c playwright.web.config.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "catalog:",
+    "@types/node": "catalog:",
+    "electron": "catalog:",
+    "typescript": "catalog:",
+    "@focuslock/policy-bundle": "workspace:*"
+  }
+}
