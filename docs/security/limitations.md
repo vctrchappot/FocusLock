@@ -1,0 +1,37 @@
+# Bekannte Umgehungsmöglichkeiten und technische Grenzen
+
+Technische Grenzen der kontrollierten Arbeitsumgebung.
+
+## Grundsätzlich nicht durchsetzbar (ausserhalb des Clients)
+
+| Grenze | Auswirkung |
+|---|---|
+| **OS-Zwischenablage anderer Anwendungen** | Text aus einer anderen App kann vom Client nicht am Entstehen gehindert werden. Der Client **ignoriert** ihn nur beim Einfügen. Er kann ihn aber im Editor nicht „unsichtbar" machen, wenn er getippt wird. |
+| **Workspace → extern** | Eine Seite kann per Skript (`execCommand`, Nutzergeste) das OS-Clipboard beschreiben. `navigator.clipboard.writeText` wird verweigert und das native Kopieren abgebrochen, aber ein hartnäckiger Gegner mit Skriptzugriff auf die Seite kann Inhalte nach aussen bringen. |
+| **Abtippen / Diktieren / Zweitgerät** | Nicht erkennbar. Einzeleingaben (IME, Autokorrektur, Dictation, Text-Expander, Makro-Tastaturen) erscheinen als normale Eingabe. `insertFromPaste`/`insertFromYank`/externes `insertFromDrop` werden abgefangen, `insertText` mit langem Inhalt nicht. |
+| **Andere Anwendungen/Fenster, Screenshots, Screen-Sharing durch OS** | Die Gerätesperre gehört zu Phase 4. Dann wird geprüft, ob SEB oder der Kioskmodus verwalteter Geräte den App-Wechsel sperren kann, während der FocusLock-Workspace vollständig bedienbar bleibt. |
+| **Manipulierter Client / Konfiguration** | Siehe Threat Model (B3, B5). Die lokale Entwicklungsdatei ist unsigniert. Wer Zugriff auf das Dataverzeichnis hat, kann Sitzungsdatei und Budget löschen (`--reset-session` ist ausdrücklich ein Dev-Hilfsmittel). |
+
+## Innerhalb des Clients: bekannte Lücken und Einschränkungen
+
+* **Seitengesteuertes Kopieren:** Eine Quellseite kann einen eigenen, kurzen Text auswählen und per Nutzergeste ins virtuelle Clipboard legen; die Policy (≤ 1 Wort, Budget) gilt weiterhin, aber der Inhalt ist nicht zwingend das, was der Nutzer sah.
+* **Wortdefinition:** UAX #29 (`Intl.Segmenter`). „Hallo-Welt" zählt als 2 Wörter, „3.14" als 1. Unsichtbare Wortverbinder (U+2060, U+FEFF) werden als Trenner behandelt; weitere Format-Zeichen nicht. Zusätzlich begrenzt eine Zeichenobergrenze pro Wort (100) Nullwort-Payloads. Es bleibt eine Heuristik.
+* **Nur Klartext:** Rich Text, Bilder und Dateien werden in Phase 1 nicht übertragen (auch nicht editor→editor; Formatierung geht beim Kopieren verloren).
+* **Editor→Quelle** existiert nicht (Quellen erhalten kein Einfügen).
+* **Mikrofon-Anfragen:** Eine reine Audio-`getUserMedia`-Anfrage erreichte in macOS-Tests den Permission-Handler nicht und blieb pending (nie gewährt). Kamera/Standort/Benachrichtigungen/Clipboard/Screen-Capture werden deterministisch abgelehnt.
+* **Zoom:** Die Shell pinnt den Zoom auf 100 %; ein Strg+Mausrad-Zoom könnte die Ausrichtung der nativen Views stören (nicht getestet).
+* **Kompatibilität externer Seiten:** Die Wikipedia-Beispielkonfiguration braucht `de.wikipedia.org`, `upload.wikimedia.org` und `thumb.wikimedia.org`; `auth.`/`meta.wikimedia.org` (Login-/Beacon-Aufrufe) bleiben gesperrt und erscheinen unter «Blockierte Aktionen». Seiten mit Abhängigkeiten auf nicht freigegebene Hosts (CDN, Login, Analytics) laden unvollständig. `blob:`-URLs und Embedded Frames sind standardmässig verboten. `lintWorkspace` warnt, ein Builder-Preview folgt in Phase 2.
+* **Rechtsklick-Menü** ist deaktiviert (kein „Kopieren" per Kontextmenü); Tastaturkürzel und Bearbeiten-Menü (macOS) funktionieren.
+* **Spellcheck/Autokorrektur** sind deaktiviert (Lernwerkzeug, später konfigurierbar).
+* **Zeitgesteuerte Hinweise:** Der Client berechnet die Freigabe anhand der lokalen Systemuhr und des gespeicherten Starts. Personen mit Zugriff auf die Systemzeit oder den Client können den Zeitpunkt beeinflussen. Das signierte Bundle enthält die Hinweistexte bereits beim Beitritt. Wer das Bundle direkt abruft, kann die Texte vor der Freigabe lesen.
+* **Timer:** Der Countdown im Workspace ist informativ. Der Server nimmt neue Abgaben bis zum Ablauf oder Widerruf des Aufgabencodes an.
+* **Zuordnung von Abgaben:** Lernende geben ihren Namen selbst an. Der gemeinsame Klassencode und die Client-ID erlauben eine Abgabe pro Dokument und Installation.
+* **Dev-Modus:** `FOCUSLOCK_DEVTOOLS=1` und `ELECTRON_RENDERER_URL` wirken nur in nicht gepackten Builds.
+* **Test-Hinweis:** E2E-Tests lösen Kopieren/Einfügen über native Editierbefehle (`webContents.copy/paste`) aus, nicht über echte Tastatureingaben; das entspricht dem Bearbeiten-Menü, nicht physischen Tasten.
+
+## Offene Sicherheitsaufgaben (nach Phase 1)
+
+1. Packaging mit Code-Signing und Electron Fuses (u. a. `RunAsNode`, `EnableNodeCliInspectArguments`, ASAR-Integrität).
+2. Plattformtests Windows/Linux (bisher nur macOS verifiziert).
+3. Prüfen eines Verbots langer Einzel-`insertText`-Eingaben (Burst-Heuristik).
+4. Abhängigkeits-Audit in CI (`pnpm audit`) und Release-Age-Gate beibehalten.
