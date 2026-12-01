@@ -87,6 +87,28 @@ test('a teacher assigns a published workspace and receives the desktop submissio
   }
 
   await page.getByRole('link', { name: /Quellen vergleichen/ }).click();
+  await expect(page.getByRole('link', { name: 'Markdown exportieren' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'CSV exportieren' })).toBeVisible();
+  const assignmentUrl = page.url();
+
+  const mdExport = await page.request.get(`${assignmentUrl}/export?format=markdown`);
+  expect(mdExport.status()).toBe(200);
+  expect(mdExport.headers()['content-type']).toContain('text/markdown');
+  expect(mdExport.headers()['content-disposition']).toContain('quellen-vergleichen-abgaben.md');
+  const mdText = await mdExport.text();
+  expect(mdText).toContain('# Quellen vergleichen');
+  expect(mdText).toContain('## Lin Test');
+  expect(mdText).toContain(text);
+  expect(mdText).not.toContain('Privater Entwurf');
+
+  const csvExport = await page.request.get(`${assignmentUrl}/export?format=csv`);
+  expect(csvExport.status()).toBe(200);
+  expect(csvExport.headers()['content-type']).toContain('text/csv');
+  const csvText = await csvExport.text();
+  expect(csvText.startsWith('\uFEFF')).toBe(true);
+  expect(csvText).toContain('"Lin Test"');
+  expect(csvText).toContain(text);
+
   await page.getByRole('link', { name: /Lin Test/ }).click();
   await expect(page.getByText(text)).toHaveText(`${text} Quellen 1. Beta — ${fixture.main}/wiki/Beta`);
   await expect(page.getByText('Privater Entwurf')).toHaveCount(0);
@@ -99,6 +121,9 @@ test('a teacher assigns a published workspace and receives the desktop submissio
     const response = await outsider.goto(submissionUrl);
     expect(response?.status()).toBe(404);
     await expect(outsider.getByText(text)).toHaveCount(0);
+
+    const outsiderExport = await other.request.get(`${assignmentUrl}/export?format=csv`);
+    expect(outsiderExport.status()).toBe(404);
   } finally {
     await other.close();
   }

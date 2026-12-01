@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
 import { revokeSessionCode } from '../../sessions/actions';
-import { Button } from '@/components/ui/button';
+import { Button, buttonClass } from '@/components/ui/button';
 import { CopyButton } from '@/components/builder/copy-button';
 import { Card, CardBody, CardHeader, PageHeader } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/feedback';
@@ -50,7 +50,19 @@ export default async function AssignmentPage({ params }: { params: Promise<{ id:
           </CardBody>
         </Card>
         <Card>
-          <CardHeader title="Eingegangene Abgaben" />
+          <CardHeader
+            title="Eingegangene Abgaben"
+            action={submissions.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <a href={`/assignments/${assignment.id}/export?format=markdown`} download className={buttonClass('secondary', 'sm')}>
+                  Markdown exportieren
+                </a>
+                <a href={`/assignments/${assignment.id}/export?format=csv`} download className={buttonClass('secondary', 'sm')}>
+                  CSV exportieren
+                </a>
+              </div>
+            ) : undefined}
+          />
           <CardBody>
             {submissions.length === 0 ? <EmptyState title="Noch keine Abgaben" /> : (
               <ul className="divide-y divide-border">
