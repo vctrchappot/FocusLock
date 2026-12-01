@@ -50,3 +50,7 @@ jobs:
         run: xvfb-run --auto-servernum pnpm test:e2e
       - if: runner.os != 'Linux'
         run: pnpm test:e2e
+      - if: runner.os == 'macOS'
+        run: pnpm --filter @focuslock/desktop package:macos
+      - if: runner.os == 'macOS'
+        run: pnpm --filter @focuslock/desktop verify:macos
