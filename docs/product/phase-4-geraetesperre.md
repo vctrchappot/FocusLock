@@ -12,7 +12,31 @@ Für eine lokale Probe mit laufendem Supabase-Stack die bestehende öffentliche 
 pnpm --filter @focuslock/desktop package:macos --client-config resources/client-config.local.json
 ```
 
-Der Befehl gibt den Pfad zur `FocusLock.app` unter `apps/desktop/dist/macos` aus. Optional kann `--electron-zip-dir` auf ein Verzeichnis mit dem passenden Electron-Release-Archiv zeigen. Der lokale Paketbuild verwendet eine Ad-hoc-Signatur ohne Hardened Runtime. Für den SEB-Gerätetest eine öffentliche Client-Konfiguration mit einer vom Testgerät erreichbaren Backend-URL und eine gültige Signieridentität vom Typ Developer ID Application verwenden. Der Befehl akzeptiert die Identität über `FOCUSLOCK_MAC_SIGN_IDENTITY`. Für die von Apple geforderte Bereitstellung ausserhalb des App Store muss der signierte Build zusätzlich notarisiert sein. [Apple Assessment Applications](https://developer.apple.com/documentation/automaticassessmentconfiguration/aeassessmentapplication)
+Der Befehl gibt den Pfad zur `FocusLock.app` unter `apps/desktop/dist/macos` aus. Optional kann `--electron-zip-dir` auf ein Verzeichnis mit dem passenden Electron-Release-Archiv zeigen. Der lokale Paketbuild verwendet eine Ad-hoc-Signatur ohne Hardened Runtime.
+
+## Notarisierten Testbuild erstellen
+
+Der Testbuild benötigt eine Signieridentität vom Typ **Developer ID Application** im Schlüsselbund und ein mit `xcrun notarytool store-credentials` angelegtes Schlüsselbundprofil. Verwende eine öffentliche Client-Konfiguration mit einer vom Testgerät erreichbaren Backend-URL. [Apple Developer ID](https://developer.apple.com/developer-id/) · [Apple Notarisierung](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow/)
+
+```bash
+FOCUSLOCK_MAC_SIGN_IDENTITY='Developer ID Application: Name (TEAMID)' \
+  pnpm --filter @focuslock/desktop package:macos \
+  --client-config /absoluter/pfad/client-config.json \
+  --notary-profile focuslock-seb
+```
+
+Mit `--notary-profile` reicht Electron Packager den signierten Build bei Apple ein, wartet auf das Ergebnis und heftet das Notarisierungsticket an die App. Der fertige Build erscheint unter `apps/desktop/dist/macos-notarized`. Das lokale Ad-hoc-Bundle liegt weiterhin unter `dist/macos`.
+
+```bash
+pnpm --filter @focuslock/desktop verify:macos --notarized
+```
+
+Die Prüfung umfasst die Developer-ID-Signatur, das angeheftete Ticket, Gatekeeper und den Starttest. Auf einem separaten Test-Mac empfiehlt Apple, das tatsächlich verteilte Paket zu prüfen. Für den Transfer kann die geprüfte App mit `ditto` archiviert werden. [Apple Paketierung für die Verteilung](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution)
+
+```bash
+bundle="apps/desktop/dist/macos-notarized/FocusLock-darwin-$(node -p 'process.arch')/FocusLock.app"
+ditto -c -k --keepParent "$bundle" "$(dirname "$bundle")/FocusLock.zip"
+```
 
 Beim Start entfernt das paketierte FocusLock zudem die Chromium-Schalter für Remote-Debugging. Der lokale Bündeltest prüft die Signatur, startet Electron mit temporären Profilen und verifiziert, dass ein Renderer startet, ohne einen Debug-Port oder eine Debug-Pipe zu öffnen. [Electron CommandLine](https://www.electronjs.org/docs/latest/api/command-line)
 

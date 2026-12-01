@@ -13,15 +13,25 @@ const { values } = parseArgs({
   options: {
     'client-config': { type: 'string' },
     'electron-zip-dir': { type: 'string' },
+    'notary-profile': { type: 'string' },
   },
 });
 
 if (process.platform !== 'darwin') throw new Error('The macOS package must be built on a Mac.');
 
+const identity = process.env.FOCUSLOCK_MAC_SIGN_IDENTITY?.trim() || '-';
+const notaryProfile = values['notary-profile']?.trim();
+if (values['notary-profile'] !== undefined) {
+  if (!notaryProfile) throw new Error('Provide a non-empty notarytool keychain profile name.');
+  if (!identity.startsWith('Developer ID Application: ')) {
+    throw new Error('Notarization requires the full Developer ID Application identity in FOCUSLOCK_MAC_SIGN_IDENTITY.');
+  }
+  if (!values['client-config']) throw new Error('Provide the public client configuration for the notarized build.');
+}
+
 const clientConfig = values['client-config'] ? await readPublicConfig(values['client-config']) : null;
 const version = z.object({ version: z.string() }).parse(JSON.parse(await readFile(join(appDir, 'package.json'), 'utf8'))).version;
 const electronVersion = z.object({ version: z.string() }).parse(JSON.parse(await readFile(new URL(import.meta.resolve('electron/package.json')), 'utf8'))).version;
-const identity = process.env.FOCUSLOCK_MAC_SIGN_IDENTITY?.trim() || '-';
 const stage = await mkdtemp(join(tmpdir(), 'focuslock-macos-'));
 
 try {
@@ -35,7 +45,7 @@ try {
 
   const targets = await packager({
     dir: stage,
-    out: join(appDir, 'dist', 'macos'),
+    out: join(appDir, 'dist', notaryProfile ? 'macos-notarized' : 'macos'),
     name: 'FocusLock',
     platform: 'darwin',
     arch: process.arch,
@@ -49,6 +59,7 @@ try {
     osxSign: identity === '-'
       ? { identity, identityValidation: false, optionsForFile: () => ({ hardenedRuntime: false }) }
       : { identity },
+    ...(notaryProfile ? { osxNotarize: { keychainProfile: notaryProfile } } : {}),
     afterExtract: [async ({ buildPath }) => {
       await flipFuses(join(buildPath, 'Electron.app'), {
         version: FuseVersion.V1,

@@ -5,12 +5,28 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 
-const defaultBundle = fileURLToPath(new URL(`../dist/macos/FocusLock-darwin-${process.arch}/FocusLock.app`, import.meta.url));
-const bundle = resolve(process.argv[2] ?? defaultBundle);
+const { values: { notarized }, positionals } = parseArgs({
+  options: { notarized: { type: 'boolean', default: false } },
+  allowPositionals: true,
+});
+if (positionals.length > 1) throw new Error('Provide at most one app bundle path.');
+const folder = notarized ? 'macos-notarized' : 'macos';
+const defaultBundle = fileURLToPath(new URL(`../dist/${folder}/FocusLock-darwin-${process.arch}/FocusLock.app`, import.meta.url));
+const bundle = resolve(positionals[0] ?? defaultBundle);
 if (process.platform !== 'darwin') throw new Error('The packaged macOS client must be checked on a Mac.');
 
-execFileSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', bundle]);
+execFileSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', bundle], { stdio: 'inherit' });
+if (notarized) {
+  execFileSync('/usr/bin/codesign', [
+    '--verify',
+    '-R', '=anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists',
+    bundle,
+  ], { stdio: 'inherit' });
+  execFileSync('/usr/bin/xcrun', ['stapler', 'validate', bundle], { stdio: 'inherit' });
+  execFileSync('/usr/sbin/spctl', ['--assess', '--type', 'execute', '--verbose=2', bundle], { stdio: 'inherit' });
+}
 const failures = [];
 for (const mode of ['port', 'pipe']) {
   try {
