@@ -269,3 +269,16 @@ export function withPanelOriginsAllowed(model: DraftModel): DraftModel {
   if (navigation.length === model.navigation.length && resources.length === model.resources.length) return model;
   return { ...model, navigation, resources };
 }
+
+/**
+ * Adds a single allow rule for `origin` to navigation or resources if an equivalent origin-wide
+ * allow rule is not already present. Returns the model unchanged when already covered.
+ */
+export function withOriginAllowed(model: DraftModel, kind: 'navigation' | 'resource', origin: string): DraftModel {
+  const target = kind === 'navigation' ? model.navigation : model.resources;
+  if (target.some((r) => r.effect === 'allow' && r.origin === origin && r.paths.length === 0 && (kind === 'navigation' || r.resourceTypes.length === 0))) {
+    return model;
+  }
+  const rule: RuleModel = { effect: 'allow', origin, paths: [], resourceTypes: [], rest: {} };
+  return kind === 'navigation' ? { ...model, navigation: [...model.navigation, rule] } : { ...model, resources: [...model.resources, rule] };
+}

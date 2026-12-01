@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { verifyBundle } from '@focuslock/policy-bundle';
 import { expect, test } from '@playwright/test';
 import { alert, backend, createFromTemplate, registerWithOrganisation, uniqueEmail } from './fixtures';
@@ -106,6 +108,50 @@ test('the builder blocks publishing an invalid workspace and explains why', asyn
   await page.getByRole('button', { name: 'Aus Start-Adressen ableiten' }).click();
   await expect(page.getByText('Gültig und veröffentlichbar')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Veröffentlichen' })).toBeEnabled();
+});
+
+test('the builder host-dependency checker discovers missing CDN hosts and blocks metadata IPs', async ({ page }) => {
+  const server = createServer((_req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end(
+      '<!doctype html><html><head><link rel="stylesheet" href="https://cdn.example.test/app.css"></head><body><img src="/local.png"><img src="https://img.example.test/hero.jpg"></body></html>',
+    );
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  const fixtureUrl = `http://127.0.0.1:${port}/article`;
+
+  try {
+    await registerWithOrganisation(page, uniqueEmail('hostcheck'), 'Checkschule');
+    await createFromTemplate(page, 'Recherche mit Wikipedia');
+
+    await page.getByLabel('Start-Adresse').fill(fixtureUrl);
+    await page.getByRole('button', { name: 'Aus Start-Adressen ableiten' }).click();
+    await page.getByRole('button', { name: 'Abhängigkeiten prüfen' }).click();
+
+    const results = page.getByTestId('host-check-results');
+    await expect(results).toContainText('https://cdn.example.test');
+    await expect(results).toContainText('https://img.example.test');
+    await expect(results).toContainText(`Bereits erlaubt: http://127.0.0.1:${port}`);
+
+    // One-click add for the first blocked resource origin.
+    await results.getByRole('button', { name: 'Als Ressource erlauben' }).first().click();
+    await expect(results.getByRole('button', { name: 'Hinzugefügt' })).toBeVisible();
+
+    // Re-running reflects the newly added rule as already allowed.
+    await page.getByRole('button', { name: 'Abhängigkeiten prüfen' }).click();
+    await expect(results).toContainText('Bereits erlaubt:');
+    await expect(results).toContainText('https://cdn.example.test');
+    await expect(results).toContainText('1 blockiert');
+
+    // Cloud metadata / private IPs remain rejected even in local test mode.
+    await page.getByLabel('Start-Adresse').fill('http://169.254.169.254/latest/meta-data/');
+    await page.getByRole('button', { name: 'Abhängigkeiten prüfen' }).click();
+    await expect(results).toContainText('Abruf fehlgeschlagen');
+    await expect(results).toContainText('Lokale und interne Netzwerkadressen werden nicht geprüft.');
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
 });
 
 test('organisations are isolated from each other', async ({ browser }) => {

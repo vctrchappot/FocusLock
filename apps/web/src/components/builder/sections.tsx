@@ -7,6 +7,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { Field, Input, Select, Textarea } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 import { PANEL_COUNT, withLayoutType, withPanelOriginsAllowed, withPanelType, type DraftModel, type LayoutType, type PanelModel, type RuleModel, type TransferMode, type TransferModel } from '@/lib/builder/model';
+import { HostCheckPanel } from './host-check-panel';
 
 interface SectionProps {
   model: DraftModel;
@@ -248,6 +249,7 @@ export function AccessSection({ model, onChange, errors }: SectionProps) {
       <CardBody className="flex flex-col gap-6">
         <RuleEditor title="Seiten aufrufen" description="Welche Adressen die Lernenden öffnen dürfen." rules={model.navigation} resource={false} errorPrefix="policy.network.navigation" errors={errors} onChange={(navigation) => onChange({ ...model, navigation })} />
         <RuleEditor title="Inhalte laden" description="Woher geöffnete Seiten Bilder, Skripte und Daten laden dürfen." rules={model.resources} resource errorPrefix="policy.network.resources" errors={errors} onChange={(resources) => onChange({ ...model, resources })} />
+        {hasWebsite ? <HostCheckPanel model={model} onChange={onChange} /> : null}
         <p className="text-xs text-muted-foreground">Pop-ups, Downloads und Datei-Uploads sind immer gesperrt, und jede Weiterleitung wird erneut geprüft.</p>
       </CardBody>
     </Card>

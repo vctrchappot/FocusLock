@@ -1,10 +1,11 @@
 'use server';
 
-import { MAX_CONFIG_BYTES } from '@focuslock/policy-schema';
+import { MAX_CONFIG_BYTES, PanelSchema, PolicySchema } from '@focuslock/policy-schema';
 import { BundlePayloadSchema, signBundle } from '@focuslock/policy-bundle';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
+import { probePanelDependencies, type PanelHostCheckResult } from '@/lib/builder/host-check';
 import { BUILT_IN_TEMPLATES } from '@/lib/builder/templates';
 import { configToModel, modelToConfig } from '@/lib/builder/model';
 import { validateConfig } from '@/lib/builder/validate';
@@ -18,6 +19,14 @@ export type SaveResult = { readonly ok: true } | { readonly ok: false; readonly 
 export type PublishResult =
   | { readonly ok: true; readonly version: number }
   | { readonly ok: false; readonly error: string; readonly issues?: readonly string[] };
+export type HostCheckActionResult =
+  | { readonly ok: true; readonly results: readonly PanelHostCheckResult[] }
+  | { readonly ok: false; readonly error: string };
+
+const HostCheckInputSchema = z.object({
+  panels: z.array(PanelSchema).min(1).max(2),
+  policy: PolicySchema,
+});
 
 const IdSchema = z.uuid();
 /** A draft may be incomplete, so it is only required to be a reasonably small JSON object. */
@@ -156,4 +165,34 @@ export async function deleteWorkspace(formData: FormData): Promise<void> {
   revalidatePath('/workspaces');
   revalidatePath('/templates');
   redirect(kind === 'template' ? '/templates' : '/workspaces');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Host-dependency checker
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Probes all configured website panel start URLs from the server and evaluates redirects and
+ * static HTML subresources against the current draft policy.
+ */
+export async function checkHostDependencies(draft: unknown): Promise<HostCheckActionResult> {
+  await getContext();
+  const body = DraftSchema.safeParse(draft);
+  if (!body.success) return { ok: false, error: 'Der Entwurf konnte nicht geprüft werden (ungültige Daten).' };
+
+  const parsed = HostCheckInputSchema.safeParse(body.data);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: 'Bitte prüfe zuerst die Start-Adresse(n) und Netzwerkregeln auf Syntaxfehler, bevor du Abhängigkeiten prüfst.',
+    };
+  }
+
+  const websitePanels = parsed.data.panels.filter((panel) => panel.type === 'website');
+  if (websitePanels.length === 0) {
+    return { ok: false, error: 'Es ist keine Webseite als Bereich konfiguriert.' };
+  }
+
+  const results = await Promise.all(websitePanels.map((panel) => probePanelDependencies(panel, parsed.data.policy)));
+  return { ok: true, results };
 }
