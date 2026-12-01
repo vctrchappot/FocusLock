@@ -2,7 +2,7 @@ import type { Workspace } from '@focuslock/policy-schema';
 import { splitExtent } from '@focuslock/workspace-engine';
 import { useRef, useState } from 'react';
 import type { SiteState } from '../../shared/ipc';
-import type { RegisterSlot } from '../hooks/useSlotReporter';
+import { useSlotReporter } from '../hooks/useSlotReporter';
 import { DIVIDER_SIZE, Divider } from './Divider';
 import { DocumentPanel } from './DocumentPanel';
 import { SitePanel } from './SitePanel';
@@ -12,20 +12,23 @@ interface WorkspaceViewProps {
   submittedPanels: readonly string[] | null;
   siteStates: ReadonlyMap<string, SiteState>;
   suspended: boolean;
-  registerSlot: RegisterSlot;
 }
 
 const PANEL_CLASS = 'flex min-h-0 min-w-0 overflow-hidden rounded-panel border border-border bg-surface';
 
-export function WorkspaceView({ workspace, submittedPanels, siteStates, suspended, registerSlot }: WorkspaceViewProps): React.JSX.Element {
+export function WorkspaceView({ workspace, submittedPanels, siteStates, suspended }: WorkspaceViewProps): React.JSX.Element {
   const { layout, panels } = workspace;
   const [ratio, setRatio] = useState(layout.initialRatio);
+  const [dragging, setDragging] = useState(false);
+  // Native views can intercept pointer events as their frame moves under the divider.
+  const siteSuspended = suspended || dragging;
+  const registerSlot = useSlotReporter(siteSuspended);
   const container = useRef<HTMLDivElement>(null);
   const horizontal = layout.type !== 'vertical-split';
 
   const renderPanel = (panel: Workspace['panels'][number]): React.JSX.Element =>
     panel.type === 'website' ? (
-      <SitePanel panel={panel} state={siteStates.get(panel.id)} suspended={suspended} registerSlot={registerSlot} />
+      <SitePanel panel={panel} state={siteStates.get(panel.id)} suspended={siteSuspended} registerSlot={registerSlot} />
     ) : (
       <DocumentPanel panel={panel} policy={workspace.policy} submitted={submittedPanels?.includes(panel.id) ?? null} />
     );
@@ -48,7 +51,7 @@ export function WorkspaceView({ workspace, submittedPanels, siteStates, suspende
       {second ? (
         <>
           {layout.resizable ? (
-            <Divider orientation={horizontal ? 'vertical' : 'horizontal'} ratio={ratio} onRatioChange={setRatio} containerRef={container} />
+            <Divider orientation={horizontal ? 'vertical' : 'horizontal'} ratio={ratio} onRatioChange={setRatio} onDragChange={setDragging} containerRef={container} />
           ) : (
             <div aria-hidden="true" style={horizontal ? { width: DIVIDER_SIZE } : { height: DIVIDER_SIZE }} />
           )}

@@ -11,7 +11,6 @@ import { TopBar } from './components/TopBar';
 import { WorkspaceView } from './components/WorkspaceView';
 import { useCountdown } from './hooks/useCountdown';
 import { useNotices } from './hooks/useNotices';
-import { useSlotReporter } from './hooks/useSlotReporter';
 
 type Overlay = 'rules' | 'activity' | 'research' | 'hints' | null;
 
@@ -39,7 +38,6 @@ function ReadyApp({ state }: { state: Extract<ShellState, { status: 'ready' }> }
   const [clipboard, setClipboard] = useState<ClipboardState>(state.clipboard);
   const notices = useNotices();
   const countdown = useCountdown(state.startedAt, workspace.session.durationMinutes);
-  const registerSlot = useSlotReporter(overlay !== null);
 
   useEffect(
     () =>
@@ -62,7 +60,7 @@ function ReadyApp({ state }: { state: Extract<ShellState, { status: 'ready' }> }
         onShowResearch={() => setOverlay('research')}
         onShowHints={state.hasHints ? () => setOverlay('hints') : null}
       />
-      <WorkspaceView workspace={workspace} submittedPanels={state.submittedPanels} siteStates={siteStates} suspended={overlay !== null} registerSlot={registerSlot} />
+      <WorkspaceView workspace={workspace} submittedPanels={state.submittedPanels} siteStates={siteStates} suspended={overlay !== null} />
       <StatusBar current={notices.current} blockedCount={notices.blockedCount} clipboard={clipboard} onShowActivity={() => setOverlay('activity')} />
       <ResearchSheet open={overlay === 'research'} sites={siteStates} onClose={closeOverlay} />
       {overlay === 'hints' ? <HintsSheet onClose={closeOverlay} /> : null}

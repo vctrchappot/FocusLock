@@ -7,7 +7,7 @@ let run: Launched;
 
 test.beforeEach(async () => {
   fx = await startFixture();
-  run = await launch(workspaceFor(fx));
+  run = await launch(workspaceFor(fx), { args: ['--use-fake-device-for-media-stream'] });
   await expect(run.page.getByTestId('shell-ready')).toBeVisible();
   await waitForSiteUrl(run.app, `${fx.main}/wiki/Alpha`);
 });
@@ -63,7 +63,8 @@ test.describe('permissions', () => {
 
     expect(await inSite<string>(run.app, fx.main, `Notification.requestPermission()`)).toBe('denied');
 
-    // Camera: the permission handler rejects. Audio-only requests may stay pending on some
+    // Virtual media devices make this assertion independent of CI camera hardware.
+    // Audio-only requests may stay pending on some
     // platforms before reaching the handler (documented in docs/security/limitations.md); the
     // invariant that matters is that access is never granted.
     const camera = await inSite<string>(run.app, fx.main, `navigator.mediaDevices.getUserMedia({ video: true }).then(() => 'granted', (e) => e.name)`);

@@ -8,17 +8,24 @@ interface DividerProps {
   orientation: 'vertical' | 'horizontal'; // orientation of the *line* (vertical = splits left/right)
   ratio: number;
   onRatioChange: (ratio: number) => void;
+  onDragChange: (dragging: boolean) => void;
   containerRef: React.RefObject<HTMLElement | null>;
 }
 
 /** Pointer- and keyboard-operable splitter (WAI-ARIA "window splitter"). */
-export function Divider({ orientation, ratio, onRatioChange, containerRef }: DividerProps): React.JSX.Element {
-  const drag = useRef<{ start: number; ratio: number; total: number } | null>(null);
+export function Divider({ orientation, ratio, onRatioChange, onDragChange, containerRef }: DividerProps): React.JSX.Element {
+  const drag = useRef<{ pointerId: number; start: number; ratio: number; total: number } | null>(null);
   const vertical = orientation === 'vertical';
 
   const total = (): number => {
     const box = containerRef.current?.getBoundingClientRect();
     return box ? (vertical ? box.width : box.height) : 0;
+  };
+
+  const finishDrag = (pointerId: number): void => {
+    if (drag.current?.pointerId !== pointerId) return;
+    drag.current = null;
+    onDragChange(false);
   };
 
   return (
@@ -34,22 +41,20 @@ export function Divider({ orientation, ratio, onRatioChange, containerRef }: Div
       className={`group relative shrink-0 touch-none ${vertical ? 'cursor-col-resize' : 'cursor-row-resize'}`}
       style={vertical ? { width: DIVIDER_SIZE } : { height: DIVIDER_SIZE }}
       onPointerDown={(event) => {
+        if (event.button !== 0 || drag.current) return;
         event.currentTarget.setPointerCapture(event.pointerId);
-        drag.current = { start: vertical ? event.clientX : event.clientY, ratio, total: total() };
+        drag.current = { pointerId: event.pointerId, start: vertical ? event.clientX : event.clientY, ratio, total: total() };
+        onDragChange(true);
       }}
       onPointerMove={(event) => {
         const state = drag.current;
-        if (!state) return;
+        if (state?.pointerId !== event.pointerId) return;
         const position = vertical ? event.clientX : event.clientY;
         onRatioChange(ratioAfterDrag(state.ratio, position - state.start, state.total, DIVIDER_SIZE));
       }}
-      onPointerUp={(event) => {
-        drag.current = null;
-        event.currentTarget.releasePointerCapture(event.pointerId);
-      }}
-      onPointerCancel={() => {
-        drag.current = null;
-      }}
+      onPointerUp={(event) => finishDrag(event.pointerId)}
+      onPointerCancel={(event) => finishDrag(event.pointerId)}
+      onLostPointerCapture={(event) => finishDrag(event.pointerId)}
       onDoubleClick={() => onRatioChange(0.5)}
       onKeyDown={(event) => {
         const step = event.shiftKey ? KEY_STEP * 5 : KEY_STEP;

@@ -53,11 +53,12 @@ test('panels can be resized by dragging the divider; the site view follows', asy
   const cy = divider.y + divider.height / 2;
   await run.page.mouse.move(cx, cy);
   await run.page.mouse.down();
+  await expect.poll(async () => (await siteBounds()).visible).toBe(false);
   await run.page.mouse.move(cx + 200, cy, { steps: 8 });
   await run.page.mouse.up();
-  await settle(400);
+  await expect.poll(async () => (await slotBox()).width).toBeGreaterThan(before.width + 150);
+  await expect.poll(async () => (await siteBounds()).visible).toBe(true);
   const after = await slotBox();
-  expect(after.width).toBeGreaterThan(before.width + 150);
   const { bounds } = await siteBounds();
   expect(Math.abs(bounds.width - after.width)).toBeLessThanOrEqual(1);
 });
