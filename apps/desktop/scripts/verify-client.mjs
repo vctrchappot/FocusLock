@@ -206,17 +206,41 @@ function rendererIsRunning(platform, pid) {
     }
   }
   if (platform === 'linux') {
-    try {
-      return execFileSync('pgrep', ['-P', String(pid), '-f', '--', '--type=renderer'], { encoding: 'utf8' }).trim().length > 0;
-    } catch (error) {
-      if (error.status === 1) return false;
-      throw error;
-    }
+    return hasLinuxDescendantRenderer(pid);
   }
   const script = `@(Get-CimInstance Win32_Process -Filter "ParentProcessId=${pid}" | Where-Object { $_.CommandLine -like '*--type=renderer*' }).Count`;
   const result = spawnSync('powershell.exe', ['-NoProfile', '-Command', script], { encoding: 'utf8', timeout: 5_000 });
   if (result.error || result.status !== 0) return false;
   return Number(result.stdout.trim()) > 0;
+}
+
+function hasLinuxDescendantRenderer(rootPid) {
+  // On Linux, Chromium spawns renderers under chrome-sandbox -> zygote rather than directly under the main PID.
+  const output = execFileSync('ps', ['-eo', 'pid=,ppid=,args='], { encoding: 'utf8' });
+  const childrenByParent = new Map();
+  const argsByPid = new Map();
+  for (const line of output.split('\n')) {
+    const match = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line);
+    if (!match) continue;
+    const pid = Number(match[1]);
+    const ppid = Number(match[2]);
+    argsByPid.set(pid, match[3]);
+    const list = childrenByParent.get(ppid);
+    if (list) list.push(pid);
+    else childrenByParent.set(ppid, [pid]);
+  }
+  const queue = [rootPid];
+  const visited = new Set([rootPid]);
+  while (queue.length > 0) {
+    const current = queue.shift();
+    for (const child of childrenByParent.get(current) ?? []) {
+      if (visited.has(child)) continue;
+      visited.add(child);
+      if (argsByPid.get(child)?.includes('--type=renderer')) return true;
+      queue.push(child);
+    }
+  }
+  return false;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
