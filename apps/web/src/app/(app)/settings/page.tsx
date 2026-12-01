@@ -1,0 +1,86 @@
+import type { Metadata } from 'next';
+import { hasRole } from '@focuslock/database';
+import { derivePublicKey } from '@focuslock/policy-bundle';
+import { Card, CardBody, CardHeader, PageHeader } from '@/components/ui/card';
+import { Alert } from '@/components/ui/feedback';
+import { signingEnv } from '@/lib/env';
+import { getContext } from '@/lib/session';
+import { createClient } from '@/lib/supabase/server';
+import { AddMemberForm, MemberRow, RenameForm } from './forms';
+
+export const metadata: Metadata = { title: 'Einstellungen' };
+
+export default async function SettingsPage() {
+  const context = await getContext();
+  const supabase = await createClient();
+  const isAdmin = hasRole(context.current.role, 'admin');
+  const isOwner = context.current.role === 'owner';
+
+  const { data: memberships } = await supabase.from('memberships').select('user_id, role').eq('org_id', context.current.orgId);
+  const ids = (memberships ?? []).map((m) => m.user_id);
+  const { data: profiles } = await supabase.from('profiles').select('id, email, display_name').in('id', ids);
+  const labelOf = (id: string) => profiles?.find((p) => p.id === id)?.email ?? id;
+
+  const signing = signingEnv();
+  const publicKey = signing ? await derivePublicKey(signing.privateKey).catch(() => null) : null;
+
+  return (
+    <>
+      <PageHeader title="Einstellungen" description={`Organisation „${context.current.orgName}“`} />
+      <div className="flex flex-col gap-6">
+        {isAdmin ? (
+          <Card>
+            <CardHeader title="Organisation" />
+            <CardBody>
+              <RenameForm name={context.current.orgName} />
+            </CardBody>
+          </Card>
+        ) : null}
+
+        <Card>
+          <CardHeader title="Mitglieder" description={isAdmin ? 'Admins verwalten Lehrkräfte; nur Inhaber/innen verwalten Inhaber/innen.' : 'Nur Admins können Mitglieder verwalten.'} />
+          <CardBody>
+            <ul className="divide-y divide-border">
+              {(memberships ?? [])
+                .slice()
+                .sort((a, b) => labelOf(a.user_id).localeCompare(labelOf(b.user_id), 'de'))
+                .map((member) => (
+                  <MemberRow
+                    key={member.user_id}
+                    userId={member.user_id}
+                    label={labelOf(member.user_id)}
+                    role={member.role}
+                    isSelf={member.user_id === context.userId}
+                    canGrantOwner={isOwner}
+                    editable={member.user_id === context.userId || (isAdmin && (member.role !== 'owner' || isOwner))}
+                  />
+                ))}
+            </ul>
+            {isAdmin ? (
+              <div className="mt-5 border-t border-border pt-5">
+                <AddMemberForm canGrantOwner={isOwner} />
+              </div>
+            ) : null}
+          </CardBody>
+        </Card>
+
+        <Card>
+          <CardHeader title="Signatur" description="Veröffentlichte Versionen werden mit diesem Schlüssel signiert. Clients vertrauen nur Konfigurationen, die dazu passen." />
+          <CardBody className="flex flex-col gap-3 text-sm">
+            {signing && publicKey ? (
+              <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-[8rem_1fr]">
+                <dt className="text-muted-foreground">Schlüsselkennung</dt>
+                <dd className="font-mono text-xs break-all">{signing.keyId}</dd>
+                <dt className="text-muted-foreground">Öffentlicher Schlüssel</dt>
+                <dd className="font-mono text-xs break-all">{publicKey}</dd>
+              </dl>
+            ) : (
+              <Alert tone="warning">Kein Signaturschlüssel eingerichtet. Lokal: <code>pnpm setup:local</code>. Betrieb: <code>FOCUSLOCK_SIGNING_KEY_ID</code> und <code>FOCUSLOCK_SIGNING_PRIVATE_KEY</code> als Server-Secrets setzen.</Alert>
+            )}
+            <p className="text-xs text-muted-foreground">Der öffentliche Schlüssel gehört in die Konfiguration des Clients (<code>trustedKeys</code>). Der private Schlüssel verlässt den Server nie und wird nicht angezeigt.</p>
+          </CardBody>
+        </Card>
+      </div>
+    </>
+  );
+}
