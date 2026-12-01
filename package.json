@@ -1,0 +1,38 @@
+{
+  "name": "focuslock",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "FocusLock – controlled learning environments (Learning Integrity).",
+  "packageManager": "pnpm@12.18.0",
+  "engines": {
+    "node": ">=24.11.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @focuslock/desktop dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "eslint .",
+    "test": "turbo run test",
+    "test:e2e": "pnpm --filter @focuslock/desktop build && pnpm --filter @focuslock/e2e-tests test:e2e",
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm test:e2e",
+    "db:start": "supabase start -x studio,imgproxy,vector,logflare,edge-runtime,realtime,storage-api,mailpit,postgres-meta,supavisor",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "db:types": "supabase gen types typescript --local --schema public > packages/database/src/types.ts",
+    "setup:local": "node scripts/dev-setup.mjs",
+    "test:pilot": "pnpm test:db && pnpm --filter @focuslock/web build --webpack && pnpm --filter @focuslock/e2e-tests test:e2e:web",
+    "test:db": "pnpm --filter @focuslock/database test:db"
+  },
+  "devDependencies": {
+    "@eslint/js": "catalog:",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "eslint-plugin-react-hooks": "catalog:",
+    "globals": "catalog:",
+    "supabase": "catalog:",
+    "turbo": "catalog:",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:"
+  }
+}

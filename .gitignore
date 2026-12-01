@@ -1,0 +1,14 @@
+node_modules/
+out/
+dist/
+.turbo/
+*.tsbuildinfo
+coverage/
+playwright-report/
+test-results/
+.DS_Store
+.env*
+!.env.example
+.next/
+next-env.d.ts
+apps/desktop/resources/client-config.local.json
