@@ -64,7 +64,7 @@ export type NoticeBody =
   | { kind: 'popup-blocked'; panelId: string | null; host: string | null }
   | { kind: 'permission-denied'; panelId: string | null; permission: string }
   | { kind: 'download-blocked'; panelId: string | null }
-  | { kind: 'external-input-blocked'; panelId: string | null; input: 'paste' | 'drop' | 'drag' }
+  | { kind: 'external-input-blocked'; panelId: string | null; input: 'paste' | 'drop' | 'drag' | 'burst' }
   | { kind: 'clipboard-copy'; origin: 'source' | 'editor'; outcome: ClipboardOutcome }
   | { kind: 'clipboard-paste'; outcome: ClipboardOutcome };
 

@@ -1,4 +1,4 @@
-import { isBlockedInputType } from '@focuslock/tool-document';
+import { classifyBlockedBeforeInput, type BlockedInputReason } from '@focuslock/tool-document';
 import { useCallback, useEffect, useState } from 'react';
 import type { SiteState } from '../../shared/ipc';
 import { MAX_RESEARCH_NOTE_LENGTH, type Research, type ResearchUpdatePayload } from '../../shared/payloads';
@@ -7,13 +7,10 @@ import { Sheet } from './Sheet';
 
 const buttonClass = 'rounded-control border border-border px-2.5 py-1.5 text-xs enabled:hover:bg-muted disabled:opacity-50';
 
-function guardNoteInput(event: InputEvent): void {
-  if (isBlockedInputType(event.inputType, { internalDrag: false })) event.preventDefault();
-}
-
-export function ResearchSheet({ open, sites, onClose }: {
+export function ResearchSheet({ open, sites, onInputBlocked, onClose }: {
   open: boolean;
   sites: ReadonlyMap<string, SiteState>;
+  onInputBlocked: (input: BlockedInputReason) => void;
   onClose: () => void;
 }): React.JSX.Element | null {
   const [research, setResearch] = useState<Research | null>(null);
@@ -32,11 +29,20 @@ export function ResearchSheet({ open, sites, onClose }: {
     return () => { active = false; };
   }, [open]);
 
-  const guardNote = useCallback((element: HTMLTextAreaElement | null) => {
-    if (!element) return;
-    element.addEventListener('beforeinput', guardNoteInput);
-    return () => element.removeEventListener('beforeinput', guardNoteInput);
-  }, []);
+  const guardNote = useCallback(
+    (element: HTMLTextAreaElement | null) => {
+      if (!element) return;
+      const listener = (event: InputEvent): void => {
+        const blocked = classifyBlockedBeforeInput(event, { internalDrag: false });
+        if (!blocked) return;
+        event.preventDefault();
+        onInputBlocked(blocked);
+      };
+      element.addEventListener('beforeinput', listener);
+      return () => element.removeEventListener('beforeinput', listener);
+    },
+    [onInputBlocked],
+  );
 
   async function update(payload: ResearchUpdatePayload): Promise<void> {
     setPending(true);

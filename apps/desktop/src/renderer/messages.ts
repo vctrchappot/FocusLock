@@ -73,7 +73,9 @@ export function describeNotice(notice: Notice): NoticeView {
         text:
           notice.input === 'paste'
             ? 'Einfügen ist hier deaktiviert. Übernimm Text über Kopieren und Einfügen im Dokument.'
-            : 'Ziehen und Ablegen von Inhalten aus anderen Quellen ist deaktiviert.',
+            : notice.input === 'burst'
+              ? 'Grosse Texteingaben in einem Schritt sind deaktiviert. Schreibe den Text selbst oder nutze die erlaubte Zwischenablage.'
+              : 'Ziehen und Ablegen von Inhalten aus anderen Quellen ist deaktiviert.',
       };
     case 'clipboard-copy':
       return notice.outcome.allowed

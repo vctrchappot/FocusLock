@@ -8,7 +8,7 @@ Technische Grenzen der kontrollierten Arbeitsumgebung.
 |---|---|
 | **OS-Zwischenablage anderer Anwendungen** | Text aus einer anderen App kann vom Client nicht am Entstehen gehindert werden. Der Client **ignoriert** ihn nur beim Einfügen. Er kann ihn aber im Editor nicht „unsichtbar" machen, wenn er getippt wird. |
 | **Workspace → extern** | Eine Seite kann per Skript (`execCommand`, Nutzergeste) das OS-Clipboard beschreiben. `navigator.clipboard.writeText` wird verweigert und das native Kopieren abgebrochen, aber ein hartnäckiger Gegner mit Skriptzugriff auf die Seite kann Inhalte nach aussen bringen. |
-| **Abtippen / Diktieren / Zweitgerät** | Nicht erkennbar. Einzeleingaben (IME, Autokorrektur, Dictation, Text-Expander, Makro-Tastaturen) erscheinen als normale Eingabe. `insertFromPaste`/`insertFromYank`/externes `insertFromDrop` werden abgefangen, `insertText` mit langem Inhalt nicht. |
+| **Abtippen / Diktieren / Zweitgerät** | Nicht erkennbar. Einzeleingaben Zeichen für Zeichen (normales Tippen, IME-Komposition, `insertTranscription`/Diktieren, Hardware-Tastaturen mit Einzeltasten-Makros) bleiben erlaubt. `insertFromPaste`/`insertFromYank`/externes `insertFromDrop` sowie grosse Einzel-`insertText`-Bursts (> 40 Zeichen, > 3 Wörter oder Zeilenumbrüche) werden im Editor und in den Recherche-Notizen abgefangen. |
 | **Andere Anwendungen/Fenster, Screenshots, Screen-Sharing durch OS** | Die Gerätesperre gehört zu Phase 4. Dann wird geprüft, ob SEB oder der Kioskmodus verwalteter Geräte den App-Wechsel sperren kann, während der FocusLock-Workspace vollständig bedienbar bleibt. |
 | **Manipulierter Client / Konfiguration** | Siehe Threat Model (B3, B5). Die lokale Entwicklungsdatei ist unsigniert. Wer Zugriff auf das Dataverzeichnis hat, kann Sitzungsdatei und Budget löschen (`--reset-session` ist ausdrücklich ein Dev-Hilfsmittel). |
 
@@ -36,8 +36,8 @@ Umgesetzt:
 * Paketierung mit Electron Fuses (`RunAsNode`, `NODE_OPTIONS`, `EnableNodeCliInspectArguments`, `OnlyLoadAppFromAsar`; eingebettete ASAR-Integrität auf macOS und Windows) und macOS-Notarisierungsworkflow.
 * Plattformübergreifende E2E- und Bundle-Startprüfung in CI (macOS, Windows, Linux).
 * Abhängigkeits-Audit in CI (`pnpm audit --audit-level=high`).
+* Burst-Schutz gegen grosse Einzel-`insertText`-Eingaben (> 40 Zeichen, > 3 Wörter oder Zeilenumbrüche) im Dokumenteditor und in Recherche-Notizen.
 
 Weiterhin offen:
 1. Produktive Signatur/Notarisierung mit Organisationszertifikaten (macOS Developer ID, Windows Authenticode) und SEB-/Kiosk-Abnahme auf Zielgeräten.
-2. Prüfen eines Verbots langer Einzel-`insertText`-Eingaben (Burst-Heuristik).
-3. Serverseitige oder zeitgekoppelte Freigabe zeitgesteuerter Hinweise, falls das Vorablesen signierter Bundles für Prüfungen relevant wird.
+2. Serverseitige oder zeitgekoppelte Freigabe zeitgesteuerter Hinweise, falls das Vorablesen signierter Bundles für Prüfungen relevant wird.

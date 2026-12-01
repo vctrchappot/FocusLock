@@ -1,7 +1,7 @@
 import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
-import { isBlockedInputType, normalizeTransferText } from './input-guard';
+import { classifyBlockedBeforeInput, normalizeTransferText, type BlockedInputReason } from './input-guard';
 
 /**
  * Connection to the workspace's virtual clipboard. Implemented by the host (the desktop shell
@@ -16,7 +16,7 @@ export interface ControlledClipboardOptions {
   bridge: DocumentClipboardBridge;
   /** Moving/copying the student's own text inside the editor (policy: editorToEditor). */
   allowInternalTransfer: boolean;
-  onExternalInputBlocked: (input: 'drop' | 'paste') => void;
+  onExternalInputBlocked: (input: BlockedInputReason) => void;
 }
 
 function selectedText(view: EditorView): string {
@@ -80,9 +80,12 @@ export const ControlledClipboard = Extension.create<ControlledClipboardOptions>(
               return true;
             },
             beforeinput(view, event) {
-              if (!isBlockedInputType(event.inputType, { internalDrag: allowInternalTransfer && view.dragging !== null })) return false;
+              const blocked = classifyBlockedBeforeInput(event, {
+                internalDrag: allowInternalTransfer && view.dragging !== null,
+              });
+              if (!blocked) return false;
               event.preventDefault();
-              onExternalInputBlocked('paste');
+              onExternalInputBlocked(blocked);
               return true;
             },
           },

@@ -150,6 +150,24 @@ test.describe('editor interactions cannot bypass the controlled clipboard', () =
       return event.defaultPrevented;
     });
     expect(cancelled).toBe(true);
+    await expect(status()).toContainText('Einfügen ist hier deaktiviert');
+  });
+
+  test('burst insertText events are cancelled and reported in the status bar', async () => {
+    await editor().click();
+    const cancelled = await run.page.evaluate(() => {
+      const target = document.querySelector('[data-testid="document-editor"]') as HTMLElement;
+      const event = new InputEvent('beforeinput', {
+        inputType: 'insertText',
+        data: 'Dieser ganze Absatz stammt aus einem Text-Expander.',
+        bubbles: true,
+        cancelable: true,
+      });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    });
+    expect(cancelled).toBe(true);
+    await expect(status()).toContainText('Grosse Texteingaben in einem Schritt sind deaktiviert');
   });
 
   test('typing works normally', async () => {

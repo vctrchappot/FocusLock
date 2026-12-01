@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { BlockedInputReason } from '@focuslock/tool-document';
 import type { ClipboardState, ShellState, SiteState } from '../shared/ipc';
 import { ActivitySheet } from './components/ActivitySheet';
 import { HintsSheet } from './components/HintsSheet';
@@ -49,6 +50,15 @@ function ReadyApp({ state }: { state: Extract<ShellState, { status: 'ready' }> }
   useEffect(() => window.focuslock.onClipboardState(setClipboard), []);
 
   const closeOverlay = useMemo(() => () => setOverlay(null), []);
+  const { push: pushNotice } = notices;
+  const handlePanelInputBlocked = useCallback(
+    (panelId: string, input: BlockedInputReason) => pushNotice({ kind: 'external-input-blocked', panelId, input }),
+    [pushNotice],
+  );
+  const handleResearchInputBlocked = useCallback(
+    (input: BlockedInputReason) => pushNotice({ kind: 'external-input-blocked', panelId: null, input }),
+    [pushNotice],
+  );
 
   return (
     <div className="relative flex h-full flex-col" data-testid="shell-ready">
@@ -60,9 +70,15 @@ function ReadyApp({ state }: { state: Extract<ShellState, { status: 'ready' }> }
         onShowResearch={() => setOverlay('research')}
         onShowHints={state.hasHints ? () => setOverlay('hints') : null}
       />
-      <WorkspaceView workspace={workspace} submittedPanels={state.submittedPanels} siteStates={siteStates} suspended={overlay !== null} />
+      <WorkspaceView
+        workspace={workspace}
+        submittedPanels={state.submittedPanels}
+        siteStates={siteStates}
+        suspended={overlay !== null}
+        onInputBlocked={handlePanelInputBlocked}
+      />
       <StatusBar current={notices.current} blockedCount={notices.blockedCount} clipboard={clipboard} onShowActivity={() => setOverlay('activity')} />
-      <ResearchSheet open={overlay === 'research'} sites={siteStates} onClose={closeOverlay} />
+      <ResearchSheet open={overlay === 'research'} sites={siteStates} onInputBlocked={handleResearchInputBlocked} onClose={closeOverlay} />
       {overlay === 'hints' ? <HintsSheet onClose={closeOverlay} /> : null}
       {overlay === 'rules' ? <RulesSheet workspace={workspace} configSha256={state.configSha256} onClose={closeOverlay} /> : null}
       {overlay === 'activity' ? <ActivitySheet log={notices.log} onClose={closeOverlay} /> : null}

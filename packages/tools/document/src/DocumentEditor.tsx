@@ -4,6 +4,7 @@ import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { countWords } from '@focuslock/clipboard';
 import { useMemo } from 'react';
 import { ControlledClipboard, type DocumentClipboardBridge } from './controlled-clipboard';
+import type { BlockedInputReason } from './input-guard';
 import { DocumentToolbar } from './DocumentToolbar';
 
 export interface DocumentChange {
@@ -17,7 +18,7 @@ export interface DocumentEditorProps {
   /** Mirrors `policy.clipboard.editorToEditor !== 'disabled'`. Enforcement itself happens in the bridge. */
   allowInternalTransfer: boolean;
   onChange: (change: DocumentChange) => void;
-  onExternalInputBlocked?: (input: 'drop' | 'paste') => void;
+  onExternalInputBlocked?: (input: BlockedInputReason) => void;
   ariaLabel: string;
   placeholder: string;
 }

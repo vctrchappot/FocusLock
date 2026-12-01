@@ -1,4 +1,5 @@
 import type { Workspace } from '@focuslock/policy-schema';
+import type { BlockedInputReason } from '@focuslock/tool-document';
 import { splitExtent } from '@focuslock/workspace-engine';
 import { useRef, useState } from 'react';
 import type { SiteState } from '../../shared/ipc';
@@ -12,11 +13,12 @@ interface WorkspaceViewProps {
   submittedPanels: readonly string[] | null;
   siteStates: ReadonlyMap<string, SiteState>;
   suspended: boolean;
+  onInputBlocked: (panelId: string, input: BlockedInputReason) => void;
 }
 
 const PANEL_CLASS = 'flex min-h-0 min-w-0 overflow-hidden rounded-panel border border-border bg-surface';
 
-export function WorkspaceView({ workspace, submittedPanels, siteStates, suspended }: WorkspaceViewProps): React.JSX.Element {
+export function WorkspaceView({ workspace, submittedPanels, siteStates, suspended, onInputBlocked }: WorkspaceViewProps): React.JSX.Element {
   const { layout, panels } = workspace;
   const [ratio, setRatio] = useState(layout.initialRatio);
   const [dragging, setDragging] = useState(false);
@@ -30,7 +32,12 @@ export function WorkspaceView({ workspace, submittedPanels, siteStates, suspende
     panel.type === 'website' ? (
       <SitePanel panel={panel} state={siteStates.get(panel.id)} suspended={siteSuspended} registerSlot={registerSlot} />
     ) : (
-      <DocumentPanel panel={panel} policy={workspace.policy} submitted={submittedPanels?.includes(panel.id) ?? null} />
+      <DocumentPanel
+        panel={panel}
+        policy={workspace.policy}
+        submitted={submittedPanels?.includes(panel.id) ?? null}
+        onInputBlocked={onInputBlocked}
+      />
     );
 
   const [first, second] = panels;

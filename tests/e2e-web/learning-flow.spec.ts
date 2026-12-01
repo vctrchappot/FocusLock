@@ -75,7 +75,8 @@ test('a teacher assigns a published workspace and receives the desktop submissio
     await expect(research.getByText(`${fixture.main}/wiki/Beta`, { exact: true })).toBeVisible();
     await research.getByRole('button', { name: 'Schliessen' }).click();
 
-    await run.page.getByTestId('document-editor').fill(text);
+    await run.page.getByTestId('document-editor').click();
+    await run.page.keyboard.type(text);
     await run.page.getByText('Dokument abgeben', { exact: true }).click();
     await run.page.getByLabel('Name für die Abgabe').fill('Lin Test');
     await run.page.getByRole('checkbox', { name: /Beta/ }).check();

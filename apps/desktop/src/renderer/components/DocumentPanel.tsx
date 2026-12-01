@@ -1,8 +1,8 @@
 import type { DocumentPanel as DocumentPanelConfig, Workspace } from '@focuslock/policy-schema';
-import { DocumentEditor, documentText, type DocumentClipboardBridge, type JSONContent } from '@focuslock/tool-document';
+import { DocumentEditor, documentText, type BlockedInputReason, type DocumentClipboardBridge, type JSONContent } from '@focuslock/tool-document';
 import { countWords } from '@focuslock/clipboard';
 import { Check, LoaderCircle, TriangleAlert } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAutosave, type SaveState } from '../hooks/useAutosave';
 import { DocumentSubmission } from './DocumentSubmission';
 import { words } from '../messages';
@@ -14,12 +14,18 @@ const saveLabel: Record<SaveState, string> = {
   error: 'Speichern fehlgeschlagen',
 };
 
-export function DocumentPanel(props: { panel: DocumentPanelConfig; policy: Workspace['policy']; submitted: boolean | null }): React.JSX.Element {
-  const { panel, policy } = props;
+export function DocumentPanel(props: {
+  panel: DocumentPanelConfig;
+  policy: Workspace['policy'];
+  submitted: boolean | null;
+  onInputBlocked: (panelId: string, input: BlockedInputReason) => void;
+}): React.JSX.Element {
+  const { panel, policy, onInputBlocked } = props;
   const [initial, setInitial] = useState<{ content: JSONContent | null } | null>(null);
   const [text, setText] = useState('');
   const [wordCount, setWordCount] = useState(0);
   const autosave = useAutosave();
+  const handleInputBlocked = useCallback((input: BlockedInputReason) => onInputBlocked(panel.id, input), [onInputBlocked, panel.id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -65,6 +71,7 @@ export function DocumentPanel(props: { panel: DocumentPanelConfig; policy: Works
           initialContent={initial.content}
           clipboard={bridge}
           allowInternalTransfer={policy.clipboard.editorToEditor.mode !== 'disabled'}
+          onExternalInputBlocked={handleInputBlocked}
           ariaLabel={panel.title}
           placeholder="Schreibe hier deine Gedanken in eigenen Worten …"
           onChange={({ json, wordCount: count }) => {
