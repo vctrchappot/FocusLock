@@ -64,3 +64,15 @@ test('the error state cannot reach the network or privileged APIs either', async
     await run.close();
   }
 });
+
+
+test('an invalid managed client configuration stops before code entry', async () => {
+  const run = await launch(workspaceFor(fx), { env: { FOCUSLOCK_SUPABASE_URL: 'invalid-client-config' } });
+  try {
+    await expect(run.page.getByTestId('config-error')).toContainText('Die Verbindungseinstellungen dieses Clients fehlen oder sind ungültig.');
+    await expect(run.page.getByLabel('Sitzungscode')).toHaveCount(0);
+    expect(await siteUrls(run.app)).toEqual([]);
+  } finally {
+    await run.close();
+  }
+});

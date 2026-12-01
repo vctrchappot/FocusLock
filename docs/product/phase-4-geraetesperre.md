@@ -42,6 +42,8 @@ ditto -c -k --keepParent "$bundle" "$(dirname "$bundle")/FocusLock.zip"
 
 Beim Start entfernt das paketierte FocusLock die Chromium-Schalter für Remote-Debugging. Der Client verweigert den Start mit ausgewählten Schaltern, die Sandbox, Webseitenisolation, TLS-Prüfung oder Netzwerkauflösung verändern. Der Bündeltest prüft die Signatur, die Abweisung solcher Starts und den Renderer-Start mit geschlossenem Debug-Port und geschlossener Debug-Pipe. [Electron CommandLine](https://www.electronjs.org/docs/latest/api/command-line)
 
+Ein installierter Client mit ungültiger oder fehlender Client-Konfiguration zeigt vor der Code-Eingabe einen Hinweis auf die Einrichtung.
+
 Die App-Kennung, die Fuse-Werte und die Startprüfung lassen sich am erzeugten Bundle nachvollziehen.
 
 ```bash

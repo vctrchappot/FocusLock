@@ -31,6 +31,7 @@ export interface IpcContext {
   readonly join?: (code: string) => Promise<JoinFailure | null>;
   configSha256: string | null;
   readonly configSource: string;
+  readonly clientConfigInvalid: boolean;
   readonly configIssues: readonly ConfigIssue[];
 }
 
@@ -73,7 +74,7 @@ export function registerIpc(ctx: IpcContext): void {
   const getState = (runtime: WorkspaceRuntime | null): ShellState => {
     if (!runtime && ctx.join) return { status: 'join' };
     if (!runtime || ctx.configSha256 === null) {
-      return { status: 'error', platform: ctx.platform, source: ctx.configSource, issues: ctx.configIssues };
+      return { status: 'error', platform: ctx.platform, source: ctx.configSource, issues: ctx.configIssues, clientConfigInvalid: ctx.clientConfigInvalid };
     }
     const { hints, ...workspace } = runtime.workspace;
     return {

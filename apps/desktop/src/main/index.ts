@@ -156,11 +156,12 @@ function start(): void {
     assignment: null,
     platform: process.platform,
     configSha256: null,
-    configSource: config?.source ?? 'FocusLock',
+    configSource: config?.source ?? (hasBackendEnv ? 'FOCUSLOCK_*' : 'client-config.json'),
+    clientConfigInvalid: managed && backend === null,
     configIssues: config && !config.ok ? config.issues : [],
-    ...(managed && {
+    ...(backend && {
       join: async (code) => {
-        if (!backend || joining) return 'unavailable';
+        if (joining) return 'unavailable';
         joining = true;
         try {
           const result = await redeemSession(backend, code, getClientId());

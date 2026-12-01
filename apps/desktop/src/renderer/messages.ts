@@ -215,3 +215,5 @@ export const hintMessages = {
   loading: 'Hinweise werden geladen …',
   loadFailed: 'Die Hinweise konnten nicht geladen werden.',
 };
+
+export const clientConfigError = 'Die Verbindungseinstellungen dieses Clients fehlen oder sind ungültig. Bitte wende dich an die Person, die FocusLock eingerichtet hat.';

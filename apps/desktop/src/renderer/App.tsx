@@ -27,7 +27,7 @@ export function App(): React.JSX.Element | null {
   }
   if (!state) return null;
   if (state.status === 'join') return <JoinSession onJoined={setState} />;
-  if (state.status === 'error') return <ErrorState platform={state.platform} source={state.source} issues={state.issues} />;
+  if (state.status === 'error') return <ErrorState platform={state.platform} source={state.source} issues={state.issues} clientConfigInvalid={state.clientConfigInvalid} />;
   return <ReadyApp state={state} />;
 }
 

@@ -114,7 +114,7 @@ export type ShellState =
       /** SHA-256 of the configuration file as loaded, shown to the student for transparency. */
       readonly configSha256: string;
     }
-  | { readonly status: 'error'; readonly platform: string; readonly source: string; readonly issues: readonly ConfigIssue[] };
+  | { readonly status: 'error'; readonly platform: string; readonly source: string; readonly issues: readonly ConfigIssue[]; readonly clientConfigInvalid: boolean };
 
 /** The API the shell preload exposes as `window.focuslock`. */
 export interface ShellApi {
