@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -36,7 +36,32 @@ for (const mode of ['port', 'pipe']) {
   }
 }
 if (failures.length) throw new AggregateError(failures, 'Packaged startup checks failed.');
-console.log('Packaged FocusLock started without exposing Chromium debugging over a port or pipe.');
+for (const [name, argument] of [
+  ['no-sandbox', '--no-sandbox'],
+  ['disable-web-security', '--disable-web-security'],
+  ['ignore-certificate-errors', '--ignore-certificate-errors'],
+  ['proxy-server', '--proxy-server=http://127.0.0.1:1'],
+  ['host-resolver-rules', '--host-resolver-rules=MAP * 127.0.0.1'],
+]) {
+  await verifyRejectedLaunch(name, argument);
+}
+console.log('Packaged FocusLock passed the Chromium debugging and unsafe launch switch checks.');
+
+async function verifyRejectedLaunch(name, argument) {
+  const profile = await mkdtemp(join(tmpdir(), 'focuslock-package-check-'));
+  try {
+    const result = spawnSync(join(bundle, 'Contents', 'MacOS', 'FocusLock'), [
+      `--user-data-dir=${profile}`,
+      argument,
+    ], { encoding: 'utf8', timeout: 8_000, killSignal: 'SIGKILL' });
+    if (result.error) throw result.error;
+    if (result.status !== 78 || !result.stderr.includes(`refused the unsafe Chromium switch --${name}.`)) {
+      throw new Error(`Unexpected result for --${name}: exit ${result.status}, ${result.stderr.trim()}`);
+    }
+  } finally {
+    await rm(profile, { force: true, recursive: true });
+  }
+}
 
 async function verifyLaunch(mode) {
   const profile = await mkdtemp(join(tmpdir(), 'focuslock-package-check-'));

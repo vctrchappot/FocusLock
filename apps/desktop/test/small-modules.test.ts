@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parseLaunchOptions } from '../src/main/args';
+import { findUnsafeLaunchSwitch, parseLaunchOptions } from '../src/main/args';
 import { resolveAssetPath } from '../src/main/asset-path';
 import { loadWorkspaceFile } from '../src/main/config';
 import { NoticeBus } from '../src/main/notices';
@@ -17,6 +17,18 @@ describe('parseLaunchOptions', () => {
   });
   it('the last --workspace wins', () => {
     expect(parseLaunchOptions(['--workspace=/a', '--workspace=/b']).workspacePath).toBe('/b');
+  });
+});
+
+describe('findUnsafeLaunchSwitch', () => {
+  it.each(['no-sandbox', 'disable-web-security', 'ignore-certificate-errors', 'proxy-server', 'host-resolver-rules'])(
+    'rejects the %s switch',
+    (flag) => expect(findUnsafeLaunchSwitch({ hasSwitch: (name) => name === flag })).toBe(flag),
+  );
+
+  it('accepts a launch with only a profile path', () => {
+    const switches = new Set(['user-data-dir']);
+    expect(findUnsafeLaunchSwitch({ hasSwitch: (name) => switches.has(name) })).toBeUndefined();
   });
 });
 

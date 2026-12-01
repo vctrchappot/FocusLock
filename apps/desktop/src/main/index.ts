@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { BrowserWindow, app, net, protocol, session } from 'electron';
 import { IPC } from '../shared/ipc';
-import { parseLaunchOptions } from './args';
+import { findUnsafeLaunchSwitch, parseLaunchOptions, UNSAFE_LAUNCH_EXIT_CODE } from './args';
 import { resolveAssetPath } from './asset-path';
 import { loadWorkspaceFile } from './config';
 import { lockDownShellContents, lockZoom } from './enforcement';
@@ -21,8 +21,14 @@ import { SessionStore } from './storage/session-store';
 const SHELL_SCHEME = 'focuslock-app';
 const SHELL_ORIGIN = `${SHELL_SCHEME}://shell`;
 
-// Packaged builds must not expose a Chromium debugger for the trusted shell.
 if (app.isPackaged) {
+  const unsafeSwitch = findUnsafeLaunchSwitch(app.commandLine);
+  if (unsafeSwitch) {
+    console.error(`FocusLock refused the unsafe Chromium switch --${unsafeSwitch}.`);
+    app.exit(UNSAFE_LAUNCH_EXIT_CODE);
+  }
+
+  // Remote debugging is removed before the trusted shell is created.
   for (const name of ['remote-debugging-port', 'remote-debugging-address', 'remote-debugging-pipe']) {
     app.commandLine.removeSwitch(name);
   }

@@ -38,7 +38,9 @@ bundle="apps/desktop/dist/macos-notarized/FocusLock-darwin-$(node -p 'process.ar
 ditto -c -k --keepParent "$bundle" "$(dirname "$bundle")/FocusLock.zip"
 ```
 
-Beim Start entfernt das paketierte FocusLock zudem die Chromium-Schalter für Remote-Debugging. Der lokale Bündeltest prüft die Signatur, startet Electron mit temporären Profilen und verifiziert, dass ein Renderer startet, ohne einen Debug-Port oder eine Debug-Pipe zu öffnen. [Electron CommandLine](https://www.electronjs.org/docs/latest/api/command-line)
+## Lokale Startprüfung
+
+Beim Start entfernt das paketierte FocusLock die Chromium-Schalter für Remote-Debugging. Der Client verweigert den Start mit ausgewählten Schaltern, die Sandbox, Webseitenisolation, TLS-Prüfung oder Netzwerkauflösung verändern. Der Bündeltest prüft die Signatur, die Abweisung solcher Starts und den Renderer-Start mit geschlossenem Debug-Port und geschlossener Debug-Pipe. [Electron CommandLine](https://www.electronjs.org/docs/latest/api/command-line)
 
 Die App-Kennung, die Fuse-Werte und die Startprüfung lassen sich am erzeugten Bundle nachvollziehen.
 
