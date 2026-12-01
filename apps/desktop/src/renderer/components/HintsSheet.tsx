@@ -17,7 +17,7 @@ export function HintsSheet({ onClose }: { onClose: () => void }) {
         const data = await window.focuslock.getHints();
         if (!active) return;
         setSnapshot(data);
-        if (data.nextInMs !== null) timer = window.setTimeout(() => void refresh(), data.nextInMs);
+        if (data.nextInMs !== null) timer = window.setTimeout(() => void refresh(), Math.max(250, data.nextInMs));
       } catch {
         if (active) setFailed(true);
       }

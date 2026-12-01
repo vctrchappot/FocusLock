@@ -154,6 +154,8 @@ function start(): void {
     registry: { shellWebContentsId: shell.id, shellOrigin: (devServerUrl ? originOf(devServerUrl) : null) ?? SHELL_ORIGIN },
     runtime: null,
     assignment: null,
+    hasHints: null,
+    fetchHints: null,
     platform: process.platform,
     configSha256: null,
     configSource: config?.source ?? (hasBackendEnv ? 'FOCUSLOCK_*' : 'client-config.json'),
@@ -169,6 +171,8 @@ function start(): void {
           if (window.isDestroyed()) return 'unavailable';
           activate(result.config, result.codeId);
           ctx.assignment = result.assignment ?? null;
+          ctx.hasHints = result.hasHints;
+          ctx.fetchHints = result.fetchHints;
           return null;
         } catch {
           return 'unavailable';

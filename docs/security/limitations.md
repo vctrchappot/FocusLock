@@ -23,7 +23,7 @@ Technische Grenzen der kontrollierten Arbeitsumgebung.
 * **Kompatibilität externer Seiten:** Die Wikipedia-Beispielkonfiguration braucht `de.wikipedia.org`, `upload.wikimedia.org` und `thumb.wikimedia.org`; `auth.`/`meta.wikimedia.org` (Login-/Beacon-Aufrufe) bleiben gesperrt und erscheinen unter «Blockierte Aktionen». Seiten mit Abhängigkeiten auf nicht freigegebene Hosts (CDN, Login, Analytics) laden unvollständig. `blob:`-URLs und Embedded Frames sind standardmässig verboten. `lintWorkspace` warnt, und der Builder bietet unter «Zugriff» eine serverseitige Host-Abhängigkeitsprüfung für Weiterleitungen und statische HTML-/CSS-Ressourcen; per JavaScript nachgeladene Hosts erscheinen erst im Client.
 * **Rechtsklick-Menü** ist deaktiviert (kein „Kopieren" per Kontextmenü); Tastaturkürzel und Bearbeiten-Menü (macOS) funktionieren.
 * **Spellcheck/Autokorrektur** sind deaktiviert (Lernwerkzeug, später konfigurierbar).
-* **Zeitgesteuerte Hinweise:** Der Client berechnet die Freigabe anhand der lokalen Systemuhr und des gespeicherten Starts. Personen mit Zugriff auf die Systemzeit oder den Client können den Zeitpunkt beeinflussen. Das signierte Bundle enthält die Hinweistexte bereits beim Beitritt. Wer das Bundle direkt abruft, kann die Texte vor der Freigabe lesen.
+* **Zeitgesteuerte Hinweise:** Bei verwalteten Sitzungen per Sitzungscode speichert der Server die Hinweistexte getrennt vom signierten Bundle und gibt jeden Hinweis erst über `get_session_hints` frei, sobald seit `session_code_clients.first_seen_at` genügend Serverzeit (`clock_timestamp()`) vergangen ist. Ein Verstellen der lokalen Systemuhr oder das direkte Auslesen des Bundles legt gesperrte Hinweise nicht offen. Im lokalen Entwicklungsmodus ohne Backend bleibt die Freigabe zeitlich an die lokale Uhr gebunden.
 * **Timer:** Der Countdown im Workspace ist informativ. Der Server nimmt neue Abgaben bis zum Ablauf oder Widerruf des Aufgabencodes an.
 * **Zuordnung von Abgaben:** Lernende geben ihren Namen selbst an. Der gemeinsame Klassencode und die Client-ID erlauben eine Abgabe pro Dokument und Installation.
 * **Dev-Modus:** `FOCUSLOCK_DEVTOOLS=1` und `ELECTRON_RENDERER_URL` wirken nur in nicht gepackten Builds.
@@ -37,7 +37,7 @@ Umgesetzt:
 * Plattformübergreifende E2E- und Bundle-Startprüfung in CI (macOS, Windows, Linux).
 * Abhängigkeits-Audit in CI (`pnpm audit --audit-level=high`).
 * Burst-Schutz gegen grosse Einzel-`insertText`-Eingaben (> 40 Zeichen, > 3 Wörter oder Zeilenumbrüche) im Dokumenteditor und in Recherche-Notizen.
+* Serverseitige, zeitgekoppelte Freigabe zeitgesteuerter Hinweise (`workspace_versions.hints` + `get_session_hints` auf Basis der Serverzeit).
 
 Weiterhin offen:
 1. Produktive Signatur/Notarisierung mit Organisationszertifikaten (macOS Developer ID, Windows Authenticode) und SEB-/Kiosk-Abnahme auf Zielgeräten.
-2. Serverseitige oder zeitgekoppelte Freigabe zeitgesteuerter Hinweise, falls das Vorablesen signierter Bundles für Prüfungen relevant wird.

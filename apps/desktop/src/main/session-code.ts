@@ -1,17 +1,34 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { MAX_CONFIG_BYTES } from '@focuslock/policy-schema';
+import { MAX_CONFIG_BYTES, MAX_HINT_DELAY_MINUTES, MAX_HINT_TEXT_LENGTH, MAX_HINT_TITLE_LENGTH, MAX_TIMED_HINTS } from '@focuslock/policy-schema';
 import { canonicalize, TrustedKeysSchema, verifyBundle } from '@focuslock/policy-bundle';
 import { loadWorkspace } from '@focuslock/workspace-engine';
 import { z } from 'zod';
-import type { JoinFailure, SubmissionResult } from '../shared/ipc';
+import type { HintsSnapshot, JoinFailure, SubmissionResult } from '../shared/ipc';
 import type { ConfigLoadResult } from './config';
 
 const responseSchema = z.strictObject({
   codeId: z.uuid(),
   expiresAt: z.iso.datetime({ offset: true }),
+  hasHints: z.boolean().optional(),
   bundle: z.unknown(),
   submittedPanels: z.array(z.string().regex(/^[a-z][a-z0-9-]{0,39}$/)).max(2).optional(),
+});
+const hintStateSchema = z.discriminatedUnion('status', [
+  z.strictObject({
+    status: z.literal('locked'),
+    afterMinutes: z.number().int().min(0).max(MAX_HINT_DELAY_MINUTES),
+  }),
+  z.strictObject({
+    status: z.literal('available'),
+    afterMinutes: z.number().int().min(0).max(MAX_HINT_DELAY_MINUTES),
+    title: z.string().min(1).max(MAX_HINT_TITLE_LENGTH),
+    text: z.string().min(1).max(MAX_HINT_TEXT_LENGTH),
+  }),
+]);
+const hintsSnapshotSchema = z.strictObject({
+  items: z.array(hintStateSchema).max(MAX_TIMED_HINTS),
+  nextInMs: z.number().int().min(0).max(MAX_HINT_DELAY_MINUTES * 60_000).nullable(),
 });
 const serverErrors = z.object({
   message: z.enum(['code_not_found', 'code_revoked', 'code_expired', 'client_limit_reached']),
@@ -48,7 +65,15 @@ export function sessionBackend(env: NodeJS.ProcessEnv, configPath: string | unde
 }
 
 type Backend = NonNullable<ReturnType<typeof sessionBackend>>;
-type Redemption = { reason: JoinFailure } | { config: Extract<ConfigLoadResult, { ok: true }>; codeId: string; assignment?: AssignmentSession };
+type Redemption =
+  | { reason: JoinFailure }
+  | {
+      config: Extract<ConfigLoadResult, { ok: true }>;
+      codeId: string;
+      hasHints: boolean;
+      fetchHints: () => Promise<HintsSnapshot>;
+      assignment?: AssignmentSession;
+    };
 
 export async function redeemSession(backend: Backend, input: string, clientId: string, request = fetch): Promise<Redemption> {
   const code = input.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
@@ -86,6 +111,8 @@ export async function redeemSession(backend: Backend, input: string, clientId: s
     if (Date.parse(result.data.expiresAt) <= Date.now()) return { reason: 'code_expired' };
     return {
       codeId: result.data.codeId,
+      hasHints: result.data.hasHints ?? Boolean(loaded.workspace.hints?.length),
+      fetchHints: () => fetchSessionHints(backend, code, clientId, request),
       ...(result.data.submittedPanels && {
         assignment: {
           submittedPanels: new Set(result.data.submittedPanels),
@@ -107,7 +134,7 @@ export interface AssignmentSession {
 
 function callRpc(
   backend: Backend,
-  name: 'redeem_session_code' | 'submit_document',
+  name: 'redeem_session_code' | 'submit_document' | 'get_session_hints',
   body: Record<string, string>,
   request = fetch,
 ): Promise<Response> {
@@ -120,6 +147,12 @@ function callRpc(
     redirect: 'error',
     signal: AbortSignal.timeout(10_000),
   });
+}
+
+async function fetchSessionHints(backend: Backend, code: string, clientId: string, request = fetch): Promise<HintsSnapshot> {
+  const response = await callRpc(backend, 'get_session_hints', { p_code: code, p_client_id: clientId }, request);
+  if (!response.ok) throw new Error('Hints unavailable');
+  return hintsSnapshotSchema.parse(await response.json());
 }
 
 const submissionErrors = z.object({

@@ -2,7 +2,7 @@
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
-
+  
   "public": {
           Tables: {
             "classes": {
@@ -57,7 +57,7 @@ isOneToOne: false
                     "created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string
                   }
                   Relationships: [
-
+                    
                   ]
                 },"profiles": {
                   Row: {
@@ -71,7 +71,7 @@ isOneToOne: false
                     "created_at"?: string,"display_name"?: string,"email"?: string,"id"?: string
                   }
                   Relationships: [
-
+                    
                   ]
                 },"session_code_clients": {
                   Row: {
@@ -147,14 +147,14 @@ isOneToOne: false
                   ]
                 },"workspace_versions": {
                   Row: {
-                    "id": string,"key_id": string,"org_id": string,"payload": NonNullable<Json>,"payload_sha256": string,"published_at": string,"published_by": string | null,"signature": string,"version": number,"workspace_id": string
+                    "hints": NonNullable<Json>,"id": string,"key_id": string,"org_id": string,"payload": NonNullable<Json>,"payload_sha256": string,"published_at": string,"published_by": string | null,"signature": string,"version": number,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "id"?: string,"key_id": string,"org_id": string,"payload": NonNullable<Json>,"payload_sha256": string,"published_at"?: string,"published_by"?: string | null,"signature": string,"version": number,"workspace_id": string
+                    "hints"?: NonNullable<Json>,"id"?: string,"key_id": string,"org_id": string,"payload": NonNullable<Json>,"payload_sha256": string,"published_at"?: string,"published_by"?: string | null,"signature": string,"version": number,"workspace_id": string
                   }
                   Update: {
-                    "id"?: string,"key_id"?: string,"org_id"?: string,"payload"?: NonNullable<Json>,"payload_sha256"?: string,"published_at"?: string,"published_by"?: string | null,"signature"?: string,"version"?: number,"workspace_id"?: string
+                    "hints"?: NonNullable<Json>,"id"?: string,"key_id"?: string,"org_id"?: string,"payload"?: NonNullable<Json>,"payload_sha256"?: string,"published_at"?: string,"published_by"?: string | null,"signature"?: string,"version"?: number,"workspace_id"?: string
                   }
                   Relationships: [
                     {
@@ -203,6 +203,9 @@ isOneToOne: false
 "create_organization":
 { Args: { "p_name": string }; Returns: string
                            },
+"get_session_hints":
+{ Args: { "p_client_id": string,"p_code": string }; Returns: Json
+                           },
 "has_org_role":
 { Args: { "p_min": Database["public"]['Enums']["org_role"],"p_org": string }; Returns: boolean
                            },
@@ -210,8 +213,9 @@ isOneToOne: false
 { Args: { "p_role": Database["public"]['Enums']["org_role"] }; Returns: number
                            },
 "publish_workspace":
-{ Args: { "p_key_id": string,"p_payload": Json,"p_payload_sha256": string,"p_signature": string,"p_workspace_id": string }; Returns: {
-              "id": string,
+{ Args: { "p_hints"?: Json,"p_key_id": string,"p_payload": Json,"p_payload_sha256": string,"p_signature": string,"p_workspace_id": string }; Returns: {
+              "hints": NonNullable<Json>,
+"id": string,
 "key_id": string,
 "org_id": string,
 "payload": NonNullable<Json>,

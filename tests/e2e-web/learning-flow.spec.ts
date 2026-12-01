@@ -18,6 +18,10 @@ test('a teacher assigns a published workspace and receives the desktop submissio
   await page.getByLabel('Titel des Hinweises').fill('Quellenarbeit');
   await page.getByLabel('Ab Minute').fill('0');
   await page.getByLabel('Hinweistext').fill('Prüfe Entstehungszeit und Perspektive.');
+  await page.getByRole('button', { name: 'Hinweis hinzufügen' }).click();
+  await page.getByLabel('Titel des Hinweises').nth(1).fill('Späterer Impuls');
+  await page.getByLabel('Ab Minute').nth(1).fill('10');
+  await page.getByLabel('Hinweistext').nth(1).fill('Geheimer Hinweistext erst ab Minute zehn.');
   await page.getByRole('button', { name: 'Veröffentlichen' }).click();
   await expect(page.getByText('Version 1 veröffentlicht und signiert.')).toBeVisible();
 
@@ -44,6 +48,18 @@ test('a teacher assigns a published workspace and receives the desktop submissio
   expect(rejected.ok()).toBe(false);
   expect(await rejected.json()).toMatchObject({ message: 'submission_forbidden' });
 
+  // Direct session redemption never exposes locked hint text in the signed bundle.
+  const probeClientId = randomUUID();
+  const redeemed = await request.post(`${url}/rest/v1/rpc/redeem_session_code`, {
+    headers,
+    data: { p_code: code.replace('-', ''), p_client_id: probeClientId },
+  });
+  expect(redeemed.ok()).toBe(true);
+  const redeemedBody = await redeemed.text();
+  expect(JSON.parse(redeemedBody)).toMatchObject({ hasHints: true });
+  expect(redeemedBody).not.toContain('Geheimer Hinweistext erst ab Minute zehn.');
+  expect(redeemedBody).not.toContain('Prüfe Entstehungszeit und Perspektive.');
+
   const run = await launch({}, { env: {
     FOCUSLOCK_SUPABASE_URL: url,
     FOCUSLOCK_SUPABASE_KEY: anonKey,
@@ -57,6 +73,8 @@ test('a teacher assigns a published workspace and receives the desktop submissio
     await run.page.getByRole('button', { name: 'Hinweise', exact: true }).click();
     const hints = run.page.getByRole('dialog', { name: 'Hinweise' });
     await expect(hints.getByText('Prüfe Entstehungszeit und Perspektive.')).toBeVisible();
+    await expect(hints.getByText('Verfügbar ab Minute 10')).toBeVisible();
+    await expect(hints.getByText('Geheimer Hinweistext erst ab Minute zehn.')).toHaveCount(0);
     await hints.getByRole('button', { name: 'Schliessen' }).click();
     const researchButton = run.page.getByRole('button', { name: 'Recherche', exact: true });
     const research = run.page.getByRole('dialog', { name: 'Recherche' });

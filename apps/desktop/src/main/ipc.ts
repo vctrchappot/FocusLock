@@ -1,7 +1,7 @@
 import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
 import type { ConfigIssue } from '@focuslock/policy-schema';
 import type { z } from 'zod';
-import { IPC, type JoinFailure, type JoinResult, type ShellState, type SubmissionResult } from '../shared/ipc';
+import { IPC, type HintsSnapshot, type JoinFailure, type JoinResult, type ShellState, type SubmissionResult } from '../shared/ipc';
 import {
   ClipboardCopyPayload,
   JoinSessionPayload,
@@ -27,6 +27,8 @@ export interface IpcContext {
   readonly registry: { shellWebContentsId: number | null; readonly shellOrigin: string };
   runtime: WorkspaceRuntime | null;
   assignment: AssignmentSession | null;
+  hasHints: boolean | null;
+  fetchHints: (() => Promise<HintsSnapshot>) | null;
   readonly platform: string;
   readonly join?: (code: string) => Promise<JoinFailure | null>;
   configSha256: string | null;
@@ -81,7 +83,7 @@ export function registerIpc(ctx: IpcContext): void {
       status: 'ready',
       platform: ctx.platform,
       workspace,
-      hasHints: Boolean(hints?.length),
+      hasHints: ctx.hasHints ?? Boolean(hints?.length),
       submittedPanels: ctx.assignment ? [...ctx.assignment.submittedPanels] : null,
       startedAt: runtime.startedAt,
       clipboard: runtime.clipboard.state(),
@@ -89,8 +91,9 @@ export function registerIpc(ctx: IpcContext): void {
       configSha256: ctx.configSha256,
     };
   };
-  invoke(IPC.getHints, GetHintsPayload, (_payload, runtime) => {
+  invoke(IPC.getHints, GetHintsPayload, async (_payload, runtime) => {
     const active = needRuntime(runtime);
+    if (ctx.fetchHints) return await ctx.fetchHints();
     return hintsSnapshot(active.workspace.hints ?? [], active.startedAt, Date.now());
   });
   invoke(IPC.getState, null, (_payload, runtime) => getState(runtime));

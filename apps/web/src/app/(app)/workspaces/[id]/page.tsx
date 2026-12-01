@@ -21,10 +21,16 @@ export default async function WorkspacePage({ params }: { params: Promise<{ id: 
 
   const { data: workspace } = await supabase.from('workspaces').select('id, kind, name, draft').eq('id', id).maybeSingle();
   if (!workspace) notFound();
-  const { data: versions } = await supabase.from('workspace_versions').select('id, version, published_at, payload').eq('workspace_id', id).order('version', { ascending: false });
+  const { data: versions } = await supabase.from('workspace_versions').select('id, version, published_at, payload, hints').eq('workspace_id', id).order('version', { ascending: false });
 
-  const latestPayload = versions?.[0]?.payload;
-  const publishedConfig = typeof latestPayload === 'object' && !Array.isArray(latestPayload) ? (latestPayload.config ?? null) : null;
+  const latestVersion = versions?.[0];
+  const latestPayload = latestVersion?.payload;
+  const rawPublishedConfig = latestPayload && typeof latestPayload === 'object' && !Array.isArray(latestPayload) ? (latestPayload.config ?? null) : null;
+  const latestHints = Array.isArray(latestVersion?.hints) && latestVersion.hints.length > 0 ? latestVersion.hints : null;
+  const publishedConfig =
+    rawPublishedConfig && typeof rawPublishedConfig === 'object' && !Array.isArray(rawPublishedConfig) && latestHints && !('hints' in rawPublishedConfig)
+      ? { ...rawPublishedConfig, hints: latestHints }
+      : rawPublishedConfig;
   const isTemplate = workspace.kind === 'template';
 
   return (

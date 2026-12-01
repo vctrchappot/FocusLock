@@ -108,17 +108,21 @@ export async function publishWorkspace(workspaceId: string): Promise<PublishResu
 
   const draft = DraftSchema.safeParse(workspace.draft);
   if (!draft.success) return { ok: false, error: 'Der gespeicherte Entwurf ist beschädigt.' };
-  const config = { ...draft.data, id: workspace.id };
+  const config: Record<string, unknown> = { ...draft.data, id: workspace.id };
 
   const validation = validateConfig(config);
   if (!validation.ok) {
     return { ok: false, error: 'Der Arbeitsbereich ist noch nicht gültig.', issues: validation.issues.map((i) => `${i.path}: ${i.message}`) };
   }
 
+  // Keep timed hint texts out of the signed client bundle; PostgreSQL releases each hint only when due.
+  const { hints: rawHints, ...bundleConfig } = config;
+  const hints = Array.isArray(rawHints) ? rawHints : [];
+
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const { data: latest } = await supabase.from('workspace_versions').select('version').eq('workspace_id', workspace.id).order('version', { ascending: false }).limit(1).maybeSingle();
     const version = (latest?.version ?? 0) + 1;
-    const payload = BundlePayloadSchema.parse({ workspaceId: workspace.id, version, issuedAt: new Date().toISOString(), config });
+    const payload = BundlePayloadSchema.parse({ workspaceId: workspace.id, version, issuedAt: new Date().toISOString(), config: bundleConfig });
     const signed = await signBundle(payload, signing);
     const { error } = await supabase.rpc('publish_workspace', {
       p_workspace_id: workspace.id,
@@ -126,6 +130,7 @@ export async function publishWorkspace(workspaceId: string): Promise<PublishResu
       p_payload_sha256: signed.payloadSha256,
       p_key_id: signed.bundle.keyId,
       p_signature: signed.bundle.signature,
+      p_hints: asJson(hints),
     });
     if (!error) {
       revalidatePath('/workspaces');
