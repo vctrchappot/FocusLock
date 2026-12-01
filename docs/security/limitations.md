@@ -27,11 +27,17 @@ Technische Grenzen der kontrollierten Arbeitsumgebung.
 * **Timer:** Der Countdown im Workspace ist informativ. Der Server nimmt neue Abgaben bis zum Ablauf oder Widerruf des Aufgabencodes an.
 * **Zuordnung von Abgaben:** Lernende geben ihren Namen selbst an. Der gemeinsame Klassencode und die Client-ID erlauben eine Abgabe pro Dokument und Installation.
 * **Dev-Modus:** `FOCUSLOCK_DEVTOOLS=1` und `ELECTRON_RENDERER_URL` wirken nur in nicht gepackten Builds.
+* **Linux-Bundles:** Electron unterstützt eingebettete ASAR-Integritätsprüfung nur auf macOS und Windows, nicht auf Linux.
 * **Test-Hinweis:** E2E-Tests lösen Kopieren/Einfügen über native Editierbefehle (`webContents.copy/paste`) aus, nicht über echte Tastatureingaben; das entspricht dem Bearbeiten-Menü, nicht physischen Tasten.
 
-## Offene Sicherheitsaufgaben (nach Phase 1)
+## Stand der Sicherheitsmassnahmen
 
-1. Packaging mit Code-Signing und Electron Fuses (u. a. `RunAsNode`, `EnableNodeCliInspectArguments`, ASAR-Integrität).
-2. Plattformtests Windows/Linux (bisher nur macOS verifiziert).
-3. Prüfen eines Verbots langer Einzel-`insertText`-Eingaben (Burst-Heuristik).
-4. Abhängigkeits-Audit in CI (`pnpm audit`) und Release-Age-Gate beibehalten.
+Umgesetzt:
+* Paketierung mit Electron Fuses (`RunAsNode`, `NODE_OPTIONS`, `EnableNodeCliInspectArguments`, `OnlyLoadAppFromAsar`; eingebettete ASAR-Integrität auf macOS und Windows) und macOS-Notarisierungsworkflow.
+* Plattformübergreifende E2E- und Bundle-Startprüfung in CI (macOS, Windows, Linux).
+* Abhängigkeits-Audit in CI (`pnpm audit --audit-level=high`).
+
+Weiterhin offen:
+1. Produktive Signatur/Notarisierung mit Organisationszertifikaten (macOS Developer ID, Windows Authenticode) und SEB-/Kiosk-Abnahme auf Zielgeräten.
+2. Prüfen eines Verbots langer Einzel-`insertText`-Eingaben (Burst-Heuristik).
+3. Serverseitige oder zeitgekoppelte Freigabe zeitgesteuerter Hinweise, falls das Vorablesen signierter Bundles für Prüfungen relevant wird.

@@ -14,7 +14,7 @@ Kontrollierte digitale Lern- und Arbeitsumgebungen. Lehrpersonen definieren per 
 * Node.js ≥ 24.11 (`nvm use` liest `.nvmrc`)
 * pnpm 12 (`corepack enable` oder `brew install pnpm`)
 * Internetzugang für die Beispiel-Konfiguration (Wikipedia) und beim ersten Start (das Electron-Binary wird bei Bedarf automatisch geladen)
-* macOS, Windows oder Linux (bisher nur auf macOS verifiziert)
+* macOS, Windows oder Linux (CI prüft E2E und Paketierung plattformübergreifend)
 
 ## Installation und Start
 
@@ -46,7 +46,7 @@ Ungültige Konfigurationen führen zu einem **sicheren Fehlerzustand**: keine Pa
 
 Lehrpersonen veröffentlichen in der Web-Verwaltung einen Workspace und erstellen dafür einen Sitzungscode. Für den lokalen Stack erzeugt `pnpm setup:local` nach `pnpm db:start` die Desktop-Konfiguration mit dem passenden öffentlichen Schlüssel. Anschliessend öffnet `pnpm dev` die Code-Eingabe.
 
-Für einen anderen Server kann die Konfiguration per Umgebung gesetzt werden. Der öffentliche Ed25519-Schlüssel samt ID steht in den Einstellungen der Web-Verwaltung.
+Für einen anderen Server lässt sich die öffentliche `client-config.json` in den **Einstellungen** der Web-Verwaltung herunterladen oder direkt per Umgebung setzen.
 
 ```bash
 FOCUSLOCK_SUPABASE_URL=http://127.0.0.1:54321 \
@@ -62,7 +62,7 @@ Der Desktop-Client öffnet die Code-Eingabe. Für entfernte Server ist HTTPS erf
 1. In der Web-Verwaltung einen Arbeitsbereich mit Dokumenteditor veröffentlichen.
 2. Unter **Klassen** eine Klasse anlegen. In der Klasse eine Aufgabe mit Titel, veröffentlichter Version und Gültigkeitsdauer erstellen. Den Sitzungscode an die Klasse weitergeben.
 3. Lernende öffnen die Aufgabe im Desktop-Client per Code. Unter **Dokument abgeben** geben sie einen Namen ein und senden den aktuellen Textstand.
-4. Lehrpersonen öffnen die Aufgabe in der Klassenansicht und lesen die eingegangenen Abgaben.
+4. Lehrpersonen öffnen die Aufgabe in der Klassenansicht, lesen die eingegangenen Abgaben und können alle Abgaben einer Aufgabe als **Markdown** oder **CSV** exportieren.
 
 Eine Abgabe speichert Klartext und den angegebenen Namen. Pro Client-Installation und Dokument ist eine verbindliche Abgabe möglich. Der Code muss dafür gültig sein. Entwürfe werden lokal gespeichert und erst beim Abgeben übertragen. Namen beruhen auf Selbstauskunft, und der Code gilt für die ganze Klasse.
 
@@ -82,19 +82,21 @@ Im Workspace-Builder können Lehrpersonen unter **Zeitgesteuerte Hinweise** eine
 
 Die [Pilotanleitung](docs/product/phase-3-pilot.md) führt mit fiktiven Daten durch Veröffentlichung, Recherche und Abgabe. `pnpm test:pilot` prüft mit dem lokalen Stack die Datenbank sowie den Ablauf von der Web-Verwaltung bis zum Desktop-Client.
 
-## macOS-Bundle für den SEB-Gerätetest
+## Betrieb, Paketierung und Gerätesperre
 
-Der lokale Paketbuild und die Abnahmekriterien für **SEB mit AAC Multi-App** stehen im [Gerätetest für Phase 4](docs/product/phase-4-geraetesperre.md).
+* **Betrieb & Paketierung (macOS, Windows, Linux):** [Betriebsanleitung](docs/product/deployment.md) (`package:desktop` / `verify:desktop`)
+* **macOS-Notarisierung & SEB-Gerätetest:** [Gerätetest für Phase 4](docs/product/phase-4-geraetesperre.md) (`package:macos` / `verify:macos`)
 
 ## Qualitätssicherung
 
 ```bash
-pnpm typecheck        # TypeScript strict, alle Pakete
-pnpm lint             # ESLint (typed, strict)
-pnpm test             # Unit-Tests (Vitest)
-pnpm build            # Produktions-Build
-pnpm test:e2e         # Playwright gegen echtes Electron (öffnet kurz Fenster)
-pnpm check            # alles zusammen
+pnpm audit --audit-level=high  # Abhängigkeitsprüfung
+pnpm typecheck                 # TypeScript strict, alle Pakete
+pnpm lint                      # ESLint (typed, strict)
+pnpm test                      # Unit-Tests (Vitest)
+pnpm build                     # Produktions-Build
+pnpm test:e2e                  # Playwright gegen echtes Electron (öffnet kurz Fenster)
+pnpm check                     # Typecheck, Lint, Unit-Tests, Build und Desktop-E2E
 ```
 
 ## Eine Konfiguration schreiben
@@ -140,12 +142,13 @@ Ein Workspace besteht aus Layout, Panels und Policy (Schema v1, [ADR 0004](docs/
 
 ```
 apps/desktop        Electron-Client (main · preload · renderer)
-packages/           policy-schema · policy-engine · clipboard · workspace-engine · ui · tools/document
-tests/e2e           Playwright-Tests gegen echtes Electron
+apps/web            Web-Verwaltung für Lehrpersonen (Next.js)
+packages/           policy-schema · policy-engine · policy-bundle · clipboard · workspace-engine · database · ui · tools/document
+tests/              Playwright-Tests (Desktop-Electron und Web-Pilotstack)
 docs/               architecture · security · product · decisions
 ```
 
-Weiterführend: [Architektur](docs/architecture/overview.md) · [Threat Model](docs/security/threat-model.md) · [Grenzen](docs/security/limitations.md) · [Phase-1-Plan](docs/product/phase-1-plan.md) · [Entwicklungsregeln](CLAUDE.md)
+Weiterführend: [Architektur](docs/architecture/overview.md) · [Threat Model](docs/security/threat-model.md) · [Grenzen](docs/security/limitations.md) · [Betrieb](docs/product/deployment.md) · [Entwicklungsregeln](CLAUDE.md)
 
 ## Datenschutz (Phase 1)
 

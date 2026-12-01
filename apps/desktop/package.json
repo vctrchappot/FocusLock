@@ -7,6 +7,8 @@
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
+    "package:desktop": "pnpm build && node scripts/package-client.mjs",
+    "verify:desktop": "node scripts/verify-client.mjs",
     "package:macos": "pnpm build && node scripts/package-macos.mjs",
     "verify:macos": "node scripts/verify-macos.mjs",
     "start": "electron-vite preview",
