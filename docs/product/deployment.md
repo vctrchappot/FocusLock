@@ -66,6 +66,7 @@ pnpm --filter @focuslock/desktop verify:desktop
 ```
 
 * **Ausgabe:** `apps/desktop/dist/windows/FocusLock-win32-<arch>/FocusLock.exe` bzw. `apps/desktop/dist/linux/FocusLock-linux-<arch>/FocusLock`. Mit `--archive` entsteht zusätzlich ein verteilbares `.zip` (Windows/macOS) bzw. `.tar.gz` (Linux) samt `.sha256`-Datei.
+* **Linux-Sandbox:** Auf Distributionen mit eingeschränkten unprivilegierten User-Namespaces (z. B. Ubuntu 24.04) muss `chrome-sandbox` im Zielverzeichnis `root:root` gehören und Modus `4755` besitzen (`sudo chown root:root chrome-sandbox && sudo chmod 4755 chrome-sandbox`), da FocusLock `--no-sandbox` im paketierten Build verweigert.
 * **Electron Fuses:** Auf allen Plattformen sperrt der Build `RunAsNode`, `NODE_OPTIONS`, Node-Inspektor-Argumente und erzwingt das Laden aus `app.asar`. Eingebettete ASAR-Integritätsprüfung ist auf macOS (`Info.plist`) und Windows (PE-Ressourcen) aktiv; auf Linux unterstützt Electron sie nicht.
 * **Startprüfung:** `verify:desktop` prüft die gesetzten Fuses, startet die paketierte App mit deaktiviertem Remote-Debugging und verifiziert die Abweisung unsicherer Chromium-Startschalter (`--no-sandbox`, `--disable-web-security`, `--ignore-certificate-errors`, `--proxy-server`, `--host-resolver-rules`).
 * **Windows-Gerätesperre:** Für verwaltete Windows-Geräte das Bundle zusätzlich per Authenticode signieren und über Shell Launcher sowie eine Anwendungsrichtlinie (AppLocker / WDAC) einschränken.

@@ -52,7 +52,11 @@ jobs:
       - if: runner.os != 'Linux'
         run: pnpm test:e2e
       - run: pnpm --filter @focuslock/desktop package:desktop
+      # Packaged Linux builds enforce the real Chromium sandbox; Ubuntu 24.04 requires SUID chrome-sandbox.
       - if: runner.os == 'Linux'
-        run: xvfb-run --auto-servernum pnpm --filter @focuslock/desktop verify:desktop
+        run: |
+          sudo chown root:root apps/desktop/dist/linux/FocusLock-linux-*/chrome-sandbox
+          sudo chmod 4755 apps/desktop/dist/linux/FocusLock-linux-*/chrome-sandbox
+          xvfb-run --auto-servernum pnpm --filter @focuslock/desktop verify:desktop
       - if: runner.os != 'Linux'
         run: pnpm --filter @focuslock/desktop verify:desktop
