@@ -1,23 +1,30 @@
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { execFile as execFileCallback } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseArgs } from 'node:util';
+import { parseArgs, promisify } from 'node:util';
 import { flipFuses, FuseVersion, FuseV1Options } from '@electron/fuses';
 import { packager } from '@electron/packager';
 import { z } from 'zod';
 
+const execFile = promisify(execFileCallback);
 const bundleId = 'org.focuslock.desktop';
 const appDir = fileURLToPath(new URL('../', import.meta.url));
 const SUPPORTED_PLATFORMS = new Set(['darwin', 'win32', 'linux']);
 
 export async function packageClient(argv = process.argv.slice(2), options = {}) {
+  const normalizedArgv = argv[0] === '--' ? argv.slice(1) : argv;
   const { values } = parseArgs({
-    args: argv,
+    args: normalizedArgv,
     options: {
       'client-config': { type: 'string' },
       'electron-zip-dir': { type: 'string' },
       'notary-profile': { type: 'string' },
+      archive: { type: 'boolean', default: false },
+      dmg: { type: 'boolean', default: false },
     },
   });
 
@@ -27,6 +34,9 @@ export async function packageClient(argv = process.argv.slice(2), options = {}) 
   }
   if (!SUPPORTED_PLATFORMS.has(platform)) {
     throw new Error(`Unsupported packaging platform: ${platform}.`);
+  }
+  if (values.dmg && platform !== 'darwin') {
+    throw new Error('DMG packaging is only supported on macOS.');
   }
 
   const identity = process.env.FOCUSLOCK_MAC_SIGN_IDENTITY?.trim() || '-';
@@ -97,10 +107,87 @@ export async function packageClient(argv = process.argv.slice(2), options = {}) 
     });
 
     const artifactName = platform === 'darwin' ? 'FocusLock.app' : (platform === 'win32' ? 'FocusLock.exe' : 'FocusLock');
-    for (const target of targets) console.log(join(target, artifactName));
+    for (const target of targets) {
+      const artifactPath = join(target, artifactName);
+      console.log(artifactPath);
+      if (values.archive) {
+        const archivePath = await createDistributionArchive({ target, artifactPath, platform, arch: process.arch, version });
+        const checksumPath = await writeSha256File(archivePath);
+        console.log(archivePath);
+        console.log(checksumPath);
+      }
+      if (values.dmg && platform === 'darwin') {
+        const dmgPath = await createMacDmg({ target, appPath: artifactPath, arch: process.arch, version, identity, notaryProfile });
+        const checksumPath = await writeSha256File(dmgPath);
+        console.log(dmgPath);
+        console.log(checksumPath);
+      }
+    }
   } finally {
     await rm(stage, { force: true, recursive: true, maxRetries: 5, retryDelay: 200 });
   }
+}
+
+async function createDistributionArchive({ target, artifactPath, platform, arch, version }) {
+  const outDir = dirname(target);
+  if (platform === 'darwin') {
+    const zipPath = join(outDir, `FocusLock-${version}-darwin-${arch}.zip`);
+    await rm(zipPath, { force: true });
+    // ditto preserves macOS code signatures, extended attributes, and bundle symlinks.
+    await execFile('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', artifactPath, zipPath]);
+    return zipPath;
+  }
+  if (platform === 'win32') {
+    const zipPath = join(outDir, `FocusLock-${version}-win32-${arch}.zip`);
+    await rm(zipPath, { force: true });
+    await execFile('powershell.exe', [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      `Compress-Archive -LiteralPath '${target.replace(/'/g, "''")}' -DestinationPath '${zipPath.replace(/'/g, "''")}' -Force`,
+    ]);
+    return zipPath;
+  }
+  const tarPath = join(outDir, `FocusLock-${version}-linux-${arch}.tar.gz`);
+  await rm(tarPath, { force: true });
+  await execFile('tar', ['-czf', tarPath, '-C', outDir, basename(target)]);
+  return tarPath;
+}
+
+async function createMacDmg({ target, appPath, arch, version, identity, notaryProfile }) {
+  const outDir = dirname(target);
+  const dmgPath = join(outDir, `FocusLock-${version}-darwin-${arch}.dmg`);
+  const dmgStage = await mkdtemp(join(tmpdir(), 'focuslock-dmg-'));
+  try {
+    // Copy via ditto so bundle signatures and symlinks stay intact inside the disk image.
+    await execFile('ditto', [appPath, join(dmgStage, 'FocusLock.app')]);
+    await symlink('/Applications', join(dmgStage, 'Applications'));
+    await rm(dmgPath, { force: true });
+    await execFile('hdiutil', ['create', '-volname', 'FocusLock', '-srcfolder', dmgStage, '-ov', '-format', 'UDZO', dmgPath]);
+    if (identity.startsWith('Developer ID Application: ')) {
+      await execFile('codesign', ['--force', '--sign', identity, '--timestamp', dmgPath]);
+      if (notaryProfile) {
+        await execFile('xcrun', ['notarytool', 'submit', dmgPath, '--keychain-profile', notaryProfile, '--wait']);
+        await execFile('xcrun', ['stapler', 'staple', dmgPath]);
+      }
+    }
+    return dmgPath;
+  } finally {
+    await rm(dmgStage, { force: true, recursive: true, maxRetries: 5, retryDelay: 200 });
+  }
+}
+
+async function writeSha256File(filePath) {
+  const hash = createHash('sha256');
+  await new Promise((resolveHash, rejectHash) => {
+    const stream = createReadStream(filePath);
+    stream.on('data', (chunk) => hash.update(chunk));
+    stream.on('error', rejectHash);
+    stream.on('end', resolveHash);
+  });
+  const checksumPath = `${filePath}.sha256`;
+  await writeFile(checksumPath, `${hash.digest('hex')}  ${basename(filePath)}\n`, 'utf8');
+  return checksumPath;
 }
 
 async function readPublicConfig(path) {

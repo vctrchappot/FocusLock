@@ -11,8 +11,9 @@ import { FuseState, FuseV1Options, getCurrentFuseWire } from '@electron/fuses';
 const SUPPORTED_PLATFORMS = new Set(['darwin', 'win32', 'linux']);
 
 export async function verifyClient(argv = process.argv.slice(2), options = {}) {
+  const normalizedArgv = argv[0] === '--' ? argv.slice(1) : argv;
   const { values: { notarized }, positionals } = parseArgs({
-    args: argv,
+    args: normalizedArgv,
     options: { notarized: { type: 'boolean', default: false } },
     allowPositionals: true,
   });

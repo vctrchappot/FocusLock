@@ -52,20 +52,20 @@ Die heruntergeladene `client-config.json` direkt in das Bundle des jeweiligen Zi
 Für die lokale Prüfung (Ad-hoc-Signatur):
 
 ```bash
-pnpm --filter @focuslock/desktop package:macos --client-config /pfad/zu/client-config.json
+pnpm --filter @focuslock/desktop package:macos -- --client-config /pfad/zu/client-config.json
 pnpm --filter @focuslock/desktop verify:macos
 ```
 
-Für einen verteilbaren, notarisierten Build (Developer ID + `notarytool`-Profil) siehe [Gerätesperre auf macOS](phase-4-geraetesperre.md).
+Mit `--archive` erzeugt der Build zusätzlich ein signaturerhaltendes `.zip` (`ditto`), mit `--dmg` ein komprimiertes `.dmg`-Installationsabbild (beide jeweils mit `.sha256`-Prüfsumme). Bei gesetzter `Developer ID Application`-Identität und `--notary-profile` wird auch das `.dmg` signiert, notarisiert und gestapelt. Siehe [Gerätesperre auf macOS](phase-4-geraetesperre.md).
 
 ### Windows und Linux
 
 ```bash
-pnpm --filter @focuslock/desktop package:desktop --client-config /pfad/zu/client-config.json
+pnpm --filter @focuslock/desktop package:desktop -- --client-config /pfad/zu/client-config.json --archive
 pnpm --filter @focuslock/desktop verify:desktop
 ```
 
-* **Ausgabe:** `apps/desktop/dist/windows/FocusLock-win32-<arch>/FocusLock.exe` bzw. `apps/desktop/dist/linux/FocusLock-linux-<arch>/FocusLock`.
+* **Ausgabe:** `apps/desktop/dist/windows/FocusLock-win32-<arch>/FocusLock.exe` bzw. `apps/desktop/dist/linux/FocusLock-linux-<arch>/FocusLock`. Mit `--archive` entsteht zusätzlich ein verteilbares `.zip` (Windows/macOS) bzw. `.tar.gz` (Linux) samt `.sha256`-Datei.
 * **Electron Fuses:** Auf allen Plattformen sperrt der Build `RunAsNode`, `NODE_OPTIONS`, Node-Inspektor-Argumente und erzwingt das Laden aus `app.asar`. Eingebettete ASAR-Integritätsprüfung ist auf macOS (`Info.plist`) und Windows (PE-Ressourcen) aktiv; auf Linux unterstützt Electron sie nicht.
 * **Startprüfung:** `verify:desktop` prüft die gesetzten Fuses, startet die paketierte App mit deaktiviertem Remote-Debugging und verifiziert die Abweisung unsicherer Chromium-Startschalter (`--no-sandbox`, `--disable-web-security`, `--ignore-certificate-errors`, `--proxy-server`, `--host-resolver-rules`).
 * **Windows-Gerätesperre:** Für verwaltete Windows-Geräte das Bundle zusätzlich per Authenticode signieren und über Shell Launcher sowie eine Anwendungsrichtlinie (AppLocker / WDAC) einschränken.
